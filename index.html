@@ -37,9 +37,11 @@ button.again{font:inherit;padding:8px 20px;border-radius:20px;border:0;backgroun
 #cards{display:flex;gap:4px;margin-top:6px;overflow-x:auto}
 .card{flex:1;min-width:58px;font-size:22px;border:2px solid #ffb52e;border-radius:10px;background:var(--tray);color:var(--ink);padding:3px}
 small{display:block;font-size:10px}
+button{touch-action:manipulation}
 button:disabled{opacity:.4}
 #home{position:fixed;inset:0;z-index:7;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 14px) max(14px,calc(50% - 200px)) 30px}
 #home[hidden]{display:none}
+#home{border-top:calc(env(safe-area-inset-top,0px) + 40px) solid #120b24;padding-top:8px!important}
 nav{display:flex;gap:6px;justify-content:center;margin-bottom:10px}
 .item{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;font:inherit;background:var(--tray);color:var(--ink);border:2px solid transparent;border-radius:14px;padding:10px 12px;margin:6px 0}
 .item.on{border-color:#ffb52e}
@@ -187,7 +189,8 @@ meteor:['メテオ',16,p=>'隕石で大ダメージ'],dice:['びっくり箱',12
 const SUBS=['heal','charge','nuke','coin','barrier','bomb','guard','vuln','power','regen','poison','time','luck','combo','allweak','maxup','shield','delay','reflect','pierce','drain'];
 {const used=new Set(),key=(a,b)=>[a,b].sort().join('+'),count={};
   for(const c of CUBES){
-    c.sub=SUBS.filter(k=>k!==c.sk&&!used.has(key(c.sk,k))).sort((a,b)=>(count[a]||0)-(count[b]||0))[0];
+    c.sub=SUBS.filter(k=>k!==c.sk&&!used.has(key(c.sk,k))).sort((a,b)=>(count[a]||0)-(count[b]||0))[0]
+      ||['execute','revive','unseal','stun','meteor','dice','show'].find(k=>k!==c.sk&&!used.has(key(c.sk,k)))||'heal';
     used.add(key(c.sk,c.sub));count[c.sub]=(count[c.sub]||0)+1;
   }}
 const SUBP=.4;
@@ -294,33 +297,46 @@ function stTab(){
   h+='<h3>② アイテム購入</h3>'+goods+'<h3>② スタミナ購入</h3>'+packs+'<h3>レシート（テスト）</h3>'+wallet.purchases.map(r=>`<div class="item"><span>${r.receipt}<small>${r.item?GOODS[r.item]?.[0]:'スタミナ+'+r.stamina.toLocaleString()}　${yen(r.yen)}　${r.refunded?'返金済':''}</small></span>${r.refunded||r.item?'':sbtn('refund',r.id,'返金')}</div>`).join('');
   return h;
 }
-let paying=false,armed='';
+let queue=Promise.resolve(),waiting=0,redraw=0;
 const notice=t=>$('home').insertAdjacentHTML('afterbegin',`<h3>${t}</h3>`);
-async function shop(a,i){
-  if(paying)return;paying=true;let msg='';
-  try{
-    if(!server){
-      if(a==='buy'&&GOODS[i]){
-        if(armed!==i){armed=i;msg='もう一度同じボタンを押すと、テスト購入します（請求なし）'}
-        else{armed='';give(i);msg=`${GOODS[i][0]}を受け取りました（テスト）`}
+function toast(t){
+  let e=$('toast');
+  if(!e){e=document.createElement('div');e.id='toast';e.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;width:max-content;max-width:90vw;padding:8px 16px;border-radius:14px;background:#000d;color:#fff;font-size:14px;pointer-events:none';document.body.append(e)}
+  e.textContent=t;e.hidden=false;clearTimeout(e.timer);e.timer=setTimeout(()=>e.hidden=true,1800);
+}
+// 連打中は画面を作り直さず、指が止まってから更新する（タップの取りこぼし防止）
+function refresh(){
+  clearTimeout(redraw);
+  redraw=setTimeout(async()=>{
+    if(waiting)return refresh();
+    if(server)try{sync(await api('state'))}catch(e){}
+    if(waiting||curTab!==5||$('home').hidden)return;
+    const y=$('home').scrollTop;home(5,true);$('home').scrollTop=y;
+    if(server&&wallet.deposits.some(d=>d.status==='processing'))refresh();
+  },600);
+}
+// タップは1回ずつ順番に処理する（何回連打しても全部反映）
+function shop(a,i){
+  waiting++;clearTimeout(redraw);
+  queue=queue.then(async()=>{
+    let msg='';
+    try{
+      if(!server){
+        if(a==='buy'){
+          if(GOODS[i]){give(i);msg=`${GOODS[i][0]}を受け取りました（テスト）`}
+          else{const n=i==='max'?ST_MAX-S.stm:+i.slice(1);if(n>0&&S.stm+n<=ST_MAX){S.stm+=n;save();msg=`⚡ +${n.toLocaleString()}（テスト）`}else msg='上限を超えるため購入できません'}
+          tune([523,784],'sine');
+        }
       }else{
-      const n=i==='max'?ST_MAX-S.stm:+i.slice(1);
-      if(a==='buy'&&n>0&&S.stm+n<=ST_MAX&&armed!==i){armed=i;msg='もう一度同じボタンを押すと、テスト購入します（請求なし）'}
-      else if(a==='buy'&&n>0&&S.stm+n<=ST_MAX&&!(armed='')){S.stm+=n;save();msg=`⚡ +${n.toLocaleString()}（テスト）`}
+        if(a==='dep'){const d=await api('deposits',{amount:+i,method:'bank'},uid());await api(`deposits/${d.id}/pay`,{});msg=`🏦 ${yen(+i)} を入金中…`}
+        if(a==='paydep'||a==='faildep')await api(`deposits/${i}/pay`,{fail:a==='faildep'});
+        if(a==='canceldep')await api(`deposits/${i}/cancel`,{});
+        if(a==='buy'){const r=await api('purchases',{pack:i},uid());if(r.item){give(r.item);msg=GOODS[r.item][0]}else msg=`⚡ +${r.stamina.toLocaleString()}`;msg+='（テスト）';tune([523,784],'sine')}
+        if(a==='refund'&&confirm('返金しますか？')){await api(`purchases/${i}/refund`,{});msg='返金しました'}
       }
-    }else{
-      if(a==='dep'){const m=confirm('OK：テスト銀行振込／キャンセル：テストコンビニ払い')?'bank':'konbini';await api('deposits',{amount:+i,method:m},uid())}
-      if(a==='paydep'||a==='faildep')await api(`deposits/${i}/pay`,{fail:a==='faildep'});
-      if(a==='canceldep')await api(`deposits/${i}/cancel`,{});
-      if(a==='buy'&&confirm('テスト残高で購入しますか？（実際の請求はありません）')){const r=await api('purchases',{pack:i},uid());if(r.item){give(r.item);msg=`${GOODS[r.item][0]}　レシート ${r.receipt}`}else msg=`⚡ +${r.stamina.toLocaleString()}　レシート ${r.receipt}`;tune([523,659,784],'sine')}
-      if(a==='refund'&&confirm('返金しますか？')){await api(`purchases/${i}/refund`,{});msg='返金しました'}
-      sync(await api('state'));
-    }
-  }catch(e){msg=e.message||'通信できませんでした'}
-  paying=false;
-  if(curTab!==5||$('home').hidden)return;
-  home(5,true);if(msg)notice(msg);
-  if(server&&wallet.deposits.some(d=>d.status==='processing'))setTimeout(()=>{if(curTab===5&&!$('home').hidden)shop('poll')},1000);
+    }catch(e){msg=e.message||'通信できませんでした'}
+    waiting--;if(msg)toast(msg);refresh();
+  });
 }
 let curTab=0;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -382,7 +398,7 @@ function formation(){
   const slots=squad().map((c,i)=>`<button class="slot${slot===i?' on':''}" style="--k:${ELC[c.col]}" data-act="slot" data-i="${i}">${art(c.n,50)}<small>${EL[c.col]}</small></button>`).join('');
   return `<h3>編成（この5体が落ちてくる）</h3><div class="slots">${slots}</div><p>${slot<0?'入れ替える枠をタップ':'下から入れるキューブをタップ'}</p>`+
     squad().map(c=>`<div class="item"><span>${art(c.n,32)} ${c.skn}<small>${c.name}・${stype(c)}・ゲージ${need(c)}<br>${desc(c)}</small></span></div>`).join('')+
-    `<h3>持っているキューブ ${own.length}/90</h3><div class="grid two">${own.map(c=>card(c,S.squad.includes(c.id))).join('')}</div><h3>チーム</h3>`+
+    `<h3>持っているキューブ ${own.length}/${CUBES.length}</h3><div class="grid two">${own.map(c=>card(c,S.squad.includes(c.id))).join('')}</div><h3>チーム</h3>`+
     TEAMS().map(t=>`<div class="item${has(t)?' on':''}"><span>${has(t)?'✅':'▫️'} ${t.name}<small>${t.hint||t.need.map(i=>(S.cubes[i]?'':'❓')+cube(i).name).join('＋')}<br>${t.text}</small></span></div>`).join('');
 }
 function gacha(){
@@ -438,6 +454,7 @@ function act(a,i){
     const got=Array.from({length:n},(_,k)=>{const p=proll();return `<span class="got ${p.star>=5?'SSR':p.star===4?'SR':'N'}" style="animation-delay:${k*.12}s">${p.icon}<small>★${p.star} ${p.name}</small></span>`}).join('');
     save();home(7);tune([523,659,784,1046],'triangle');return $('home').insertAdjacentHTML('afterbegin',`<div>${got}</div>`);
   }
+  if(a==='coinreset'){if(!confirm('コインを0にします。よろしいですか？'))return;const y=$('home').scrollTop;S.coin=0;save();home(curTab);$('home').scrollTop=y;return}
   if(a==='install')return install();
   if(a.startsWith('raid'))return raidAct(a);
   if(['buy','dep','paydep','faildep','canceldep','refund'].includes(a))return shop(a,i);
@@ -680,7 +697,7 @@ function home(tab=0,again){
   if(raid&&(tab!==6||raid.fighting))leaveRaid();
   if(tab===5&&server&&!again)api('state').then(v=>{sync(v);if(curTab===5&&!$('home').hidden)home(5,true)}).catch(()=>{});
   const item=(type,i,icon,name,info,owned,on,price)=>`<button class="item${on?' on':''}" data-buy="${type}" data-i="${i}" ${!owned&&S.coin<price?'disabled':''}><span>${icon} ${name}<small>${info}</small></span><b>${on?'装備中':owned?'装備':'🪙'+price}</b></button>`;
-  let h=`<div class="row"><b>🪙 ${S.coin}</b><b id="stm">${stText()}</b></div><nav>${['クエスト','ショップ','編成','ガチャ','ミッション','課金(テスト)','みんな','ペット'].map((n,i)=>`<button class="again" data-tab="${i}" ${i===tab?'disabled':''}>${n}</button>`).join('')}</nav>`;
+  let h=`<div class="row"><span><b>🪙 ${S.coin}</b> <button class="again" data-act="coinreset" data-i="0" style="margin:0;padding:3px 9px;font-size:11px">コインリセット</button></span><b id="stm">${stText()}</b></div><nav>${['クエスト','ショップ','編成','ガチャ','ミッション','課金(テスト)','みんな','ペット'].map((n,i)=>`<button class="again" data-tab="${i}" ${i===tab?'disabled':''}>${n}</button>`).join('')}</nav>`;
   if(tab===0)h+=FOES.map((f,i)=>`<button class="item" data-go="${i}" ${i>S.clear?'disabled':''}><span>${f.i} Lv${i+1} ${f.n}<small>HP ${f.hp}　攻撃 ${f.atk}</small></span><b>${i<S.clear?'★'.repeat(S.star?.[i]||1):i>S.clear?'🔒':'🪙'+f.coin}</b></button>`).reverse().slice(0,10).join('');
   if(tab===1)h+='<h3>武器</h3>'+WEAPONS.map((w,i)=>item('w',i,w[0],w[1],`攻撃力 ×${w[3]} ${wbonus(w)}`,S.ow.includes(i),S.w===i,w[2])).join('');
   $('home').innerHTML=h+extra(tab)+(tab===0?installButton():'');$('home').hidden=false;$('home').scrollTop=0;if(!tab)login();

@@ -178,7 +178,8 @@ function route(method,url,body,p,pid,headers){
 }
 
 const TYPES={'index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json','sw.js':'text/javascript',
-  'icon-180.png':'image/png','icon-192.png':'image/png','icon-512.png':'image/png','icon-maskable-512.png':'image/png','cubes.webp':'image/webp','x.js':'text/javascript'};
+  'icon-180.png':'image/png','icon-192.png':'image/png','icon-512.png':'image/png','icon-maskable-512.png':'image/png','cubes.webp':'image/webp','x.js':'text/javascript',
+  'bgm-menu.mp3':'audio/mpeg','bgm-battle.mp3':'audio/mpeg','bgm-gacha.mp3':'audio/mpeg'};
 const hits=new Map();setInterval(()=>hits.clear(),60000).unref();
 const send=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj))};
 
@@ -187,7 +188,7 @@ const server=http.createServer((req,res)=>{
   if(!url.startsWith('/api/')){
     const f=url==='/'?'index.html':url.slice(1);
     if(!Object.hasOwn(TYPES,f)){res.writeHead(404);return res.end()}
-    res.writeHead(200,{'Content-Type':TYPES[f]});return fs.createReadStream(path.join(PUB,f)).pipe(res);
+    res.writeHead(200,{'Content-Type':TYPES[f]});return fs.createReadStream(path.join(PUB,f)).on('error',()=>res.destroy()).pipe(res);
   }
   const ip=String(req.headers['x-forwarded-for']||'').split(',').pop().trim()||req.socket.remoteAddress,n=(hits.get(ip)||0)+1;hits.set(ip,n);
   if(n>1200)return send(res,429,{error:'アクセスが多すぎます'});

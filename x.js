@@ -44,7 +44,7 @@ const fxOn=()=>localStorage.getItem('cube-fx')!=='0';
 const oroll=roll;let got=[];roll=m=>{const id=oroll(m);if(fxOn()){got.push(cube(id));if(got.length===1)setTimeout(show)}return id};
 function show(){const list=got,best=Math.max(...list.map(q=>q.star));got=[];
 Q('#home').querySelectorAll('.got').forEach(e=>e.parentElement.remove());
-const o=box('background:#14182b','<div style="font-size:110px">🎁</div><b></b>'),i=o.firstChild,t=o.lastChild;
+const o=box('background:#14182b','<div style="font-size:110px">🎁</div><b></b>');o.id='gfx';const i=o.firstChild,t=o.lastChild;
 i.animate([{transform:'rotate(-15deg)'},{transform:'rotate(15deg)'}],{duration:120,iterations:14,direction:'alternate'});tune([262,330,392],'triangle');
 if(best===5)setTimeout(()=>{t.textContent='⚡ ★5 確定！ ⚡';t.style.fontSize='34px';o.animate([{background:'#f36'},{background:'#fc0'},{background:'#3cf'},{background:'#000'}],{duration:500,iterations:3})},800);
 else if(best===4)setTimeout(()=>{o.style.background='#8a6500';t.textContent='✨ レア確定 ✨';t.style.fontSize='30px'},900);
@@ -70,9 +70,37 @@ Q('#ar').onclick=()=>go(true);Q('#al').onclick=()=>go(false)}
 const cur=localStorage.getItem('cube-cur');
 if(cur&&A()[cur]&&!localStorage.getItem('cube-out')){sessionStorage.removeItem('tap');tap()}else menu();
 /* ログアウトと演出の切り替え（ホーム画面だけに表示） */
-const bar=document.createElement('div');bar.style.cssText='position:fixed;top:6px;right:6px;z-index:50;display:flex;gap:6px';
+const bar=document.createElement('div');bar.style.cssText='position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);right:6px;z-index:50;display:flex;gap:6px';
 bar.innerHTML='<button class="again" style="margin:0;padding:6px 10px;font-size:12px"></button><button class="again" style="margin:0;padding:6px 10px;font-size:12px">ログアウト</button>';document.body.append(bar);
 const[fb,out]=bar.children,label=()=>fb.textContent='ガチャ演出：'+(fxOn()?'オン':'オフ');label();
 fb.onclick=()=>{localStorage.setItem('cube-fx',fxOn()?'0':'1');label()};
 out.onclick=()=>{save();localStorage.setItem('cube-out','1');location.reload()};
 setInterval(()=>bar.style.display=Q('#home').hidden?'none':'flex',200);
+
+/* BGM：戦闘中／それ以外の画面／ガチャを引く時 で切り替える */
+const BGM={menu:'bgm-menu.mp3',battle:'bgm-battle.mp3',gacha:'bgm-gacha.mp3'},bufs={};
+let bc,gain,src,playing='',pulled=false;
+muted=localStorage.getItem('cube-mute')==='1';
+const load=k=>bufs[k]||(bufs[k]=fetch(BGM[k]).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((ok,ng)=>bc.decodeAudioData(b,ok,ng))).catch(()=>{delete bufs[k];return null}));
+function stop(){if(src){src.stop();src=null}playing=''}
+async function bgm(){
+  if(!bc)return;
+  const k=muted||document.hidden?'':Q('#gfx')||pulled?'gacha':Q('#home').hidden?'battle':'menu';
+  if(k===playing)return;
+  stop();if(!k)return;playing=k;
+  const b=await load(k);
+  if(playing!==k||src)return;
+  if(!b){setTimeout(()=>{if(playing===k&&!src)playing=''},3000);return}
+  src=bc.createBufferSource();src.buffer=b;src.loop=true;src.connect(gain);src.start();
+}
+/* スマホは最初のタップ後でないと音が出せない */
+const unlock=()=>{if(!bc){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;bc=new C();gain=bc.createGain();gain.gain.value=.35;gain.connect(bc.destination)}if(bc.state!=='running')bc.resume();bgm()};
+for(const t of['pointerup','touchend','click'])addEventListener(t,unlock,true);
+/* ガチャ演出オフ・ペットガチャは、次にどこかを押すまでガチャBGM */
+addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.act;pulled=['ppull','ptpull'].includes(a)||(!fxOn()&&['pull','tpull'].includes(a));setTimeout(bgm)},true);
+const sb=document.createElement('button');sb.className='again';sb.style.cssText=fb.style.cssText;bar.prepend(sb);
+const slabel=()=>{sb.textContent=$('snd').textContent=muted?'音：オフ':'音：オン'};slabel();
+const toggle=()=>{muted=!muted;localStorage.setItem('cube-mute',muted?'1':'0');slabel();bgm()};
+sb.onclick=$('snd').onclick=toggle;
+document.addEventListener('visibilitychange',bgm);
+setInterval(bgm,200);
