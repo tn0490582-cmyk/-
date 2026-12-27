@@ -7,6 +7,7 @@ const PUB=__dirname;
 const SECRET=process.env.WEBHOOK_SECRET||crypto.randomBytes(32).toString('hex');
 const ST_BASE=30,ST_MAX=99999,ST_COST=5,ST_MS=5*60*1000,WALLET_MAX=10000000,DEP_MAX=1000000,DEP_TTL=10*60*1000;
 const PACKS={p100:100,p500:500,p1000:1000};
+const GOODS={c1:1200,c2:3600,c3:9800,c4:29800,t1:480,t10:4400,t5:6000,pt1:600,pt10:5500,i1:300,i2:400,i3:500,i4:800,i5:5000,s1:12000,s2:30000};
 const price=st=>Math.ceil(st/100)*1000;          // 100スタミナ=1000円
 
 let db={players:{},events:{}};
@@ -57,9 +58,75 @@ function notify(playerId,d,result){
   try{webhook(t,sign(t,raw),raw)}catch(e){console.error('webhook',e.message)}
 }
 
+// ---- 協力ボス戦の部屋（メモリ上。再起動すると消える） ----
+const rooms=new Map(),ROOM_MS=3*60*1000,AWAY=8000;
+const cleanName=n=>String(n||'').replace(/[\x00-\x1f]/g,'').trim().slice(0,10)||'ななし';
+const member=(pid,name)=>({pid,name:cleanName(name),dmg:0,hp:100,seen:Date.now()});
+setInterval(()=>{const now=Date.now();for(const[c,r]of rooms)if(r.members.every(m=>now-m.seen>60000))rooms.delete(c)},30000).unref();
+function roomView(r,pid){
+  const now=Date.now(),total=r.members.reduce((a,m)=>a+m.dmg,0)+r.gone;
+  if(r.status==='playing'){
+    if(total>=r.max)r.status='won';
+    else if(now>r.end||r.members.every(m=>m.hp<=0||now-m.seen>AWAY))r.status='lost';
+  }
+  return {code:r.code,status:r.status,host:r.members[0]?.pid===pid,max:r.max,hp:Math.max(0,r.max-total),left:Math.max(0,r.end-now),
+    members:r.members.map(m=>({name:m.name,me:m.pid===pid,dmg:m.dmg,hp:m.hp,away:now-m.seen>AWAY}))};
+}
+function roomRoute(url,body,p,pid){
+  const needSt=()=>{if(p.stamina<ST_COST)throw new Err(409,'スタミナが足りません')};
+  if(url==='/api/rooms'){
+    needSt();
+    if(rooms.size>=500)throw new Err(503,'部屋がいっぱいです');
+    let code;do code=String(crypto.randomInt(100000,1000000));while(rooms.has(code));
+    const r={code,status:'waiting',members:[member(pid,body.name)],max:0,end:0,gone:0};
+    rooms.set(code,r);return roomView(r,pid);
+  }
+  const m=url.match(/^\/api\/rooms\/(\d{6})\/(join|start|sync|leave)$/);
+  if(!m)throw new Err(404,'not found');
+  const r=rooms.get(m[1]);if(!r)throw new Err(404,'部屋が見つかりません');
+  const me=r.members.find(x=>x.pid===pid);
+  if(m[2]==='join'){
+    if(!me){
+      needSt();
+      if(r.status!=='waiting')throw new Err(409,'もう始まっています');
+      if(r.members.length>=4)throw new Err(409,'部屋が満員です');
+      r.members.push(member(pid,body.name));
+    }
+    return roomView(r,pid);
+  }
+  if(!me)throw new Err(403,'この部屋に参加していません');
+  me.seen=Date.now();
+  if(m[2]==='leave'){
+    r.gone+=me.dmg;r.members.splice(r.members.indexOf(me),1);
+    if(!r.members.length)rooms.delete(r.code);return {ok:true};
+  }
+  if(m[2]==='start'){
+    if(r.members[0]!==me)throw new Err(403,'部屋を作った人だけが始められます');
+    if(r.status==='waiting'){
+      r.status='playing';r.max=8000*r.members.length;r.end=Date.now()+ROOM_MS;
+      for(const x of r.members){x.seen=Date.now();const q=db.players[x.pid];if(q){tick(q);q.stamina=Math.max(0,q.stamina-ST_COST)}}
+    }
+  }else if(r.status==='playing'){
+    const dmg=Math.floor(Number(body.damage));
+    if(dmg>0)me.dmg+=Math.min(dmg,1e7);
+    me.hp=Math.max(0,Math.floor(Number(body.hp))||0);
+  }
+  return roomView(r,pid);
+}
+// ---- ランキング ----
+const ranking=pid=>Object.entries(db.players).filter(([,q])=>q.rank).sort(([,a],[,b])=>b.rank.clear-a.rank.clear||b.rank.floor-a.rank.floor||b.rank.combo-a.rank.combo)
+  .slice(0,20).map(([k,q])=>({...q.rank,me:k===pid}));
+
 function route(method,url,body,p,pid,headers){
   if(method==='GET'&&url==='/api/state')return view(p);
+  if(method==='GET'&&url==='/api/rank')return ranking(pid);
   if(method!=='POST')throw new Err(404,'not found');
+  if(url==='/api/rank'){
+    const num=(v,max)=>Math.min(max,Math.max(0,Math.floor(Number(v))||0));
+    p.rank={name:cleanName(body.name),clear:num(body.clear,9999),floor:num(body.floor,9999),combo:num(body.combo,20)};
+    return ranking(pid);
+  }
+  if(url==='/api/rooms'||url.startsWith('/api/rooms/'))return roomRoute(url,body,p,pid);
   if(url==='/api/spend'){
     if(p.stamina<ST_COST)throw new Err(409,'スタミナが足りません');
     p.stamina-=ST_COST;ledger(p,'play',0,-ST_COST,null);return view(p);
@@ -84,6 +151,13 @@ function route(method,url,body,p,pid,headers){
     setTimeout(()=>notify(pid,d,body.fail?'fail':'success'),1500);return d;
   }
   if(url==='/api/purchases')return once(p,key,'buy:'+body.pack,()=>{
+    if(Object.hasOwn(GOODS,body.pack)){
+      const yen=GOODS[body.pack];
+      if(p.wallet<yen)throw new Err(402,'テスト残高が足りません。先に入金してください');
+      p.wallet-=yen;
+      const r={id:id('buy'),at:Date.now(),item:body.pack,stamina:0,yen,refunded:false,receipt:'TEST-R'+Date.now().toString(36).toUpperCase()};
+      p.purchases.push(r);ledger(p,'purchase',-yen,0,r.id);return r;
+    }
     const n=body.pack==='max'?ST_MAX-p.stamina:PACKS[body.pack];
     if(!n||n<1||p.stamina+n>ST_MAX)throw new Err(409,'上限を超えるため購入できません');
     const yen=price(n);
@@ -95,7 +169,7 @@ function route(method,url,body,p,pid,headers){
   m=url.match(/^\/api\/purchases\/(buy_\w+)\/refund$/);
   if(m){
     const r=p.purchases.find(x=>x.id===m[1]);
-    if(!r||r.refunded)throw new Err(409,'返金できません');
+    if(!r||r.refunded||r.item)throw new Err(409,'返金できません');
     if(p.stamina<r.stamina)throw new Err(409,'使ったスタミナがあるため返金できません');
     if(p.wallet+r.yen>WALLET_MAX)throw new Err(409,'残高の上限を超えます');
     p.stamina-=r.stamina;p.wallet+=r.yen;r.refunded=true;ledger(p,'refund',r.yen,-r.stamina,r.id);return r;
@@ -115,8 +189,8 @@ const server=http.createServer((req,res)=>{
     if(!Object.hasOwn(TYPES,f)){res.writeHead(404);return res.end()}
     res.writeHead(200,{'Content-Type':TYPES[f]});return fs.createReadStream(path.join(PUB,f)).pipe(res);
   }
-  const ip=req.socket.remoteAddress,n=(hits.get(ip)||0)+1;hits.set(ip,n);
-  if(n>600)return send(res,429,{error:'アクセスが多すぎます'});
+  const ip=String(req.headers['x-forwarded-for']||'').split(',').pop().trim()||req.socket.remoteAddress,n=(hits.get(ip)||0)+1;hits.set(ip,n);
+  if(n>1200)return send(res,429,{error:'アクセスが多すぎます'});
   let raw='';
   req.on('data',c=>{raw+=c;if(raw.length>4096)req.destroy()});
   req.on('end',()=>{
@@ -135,7 +209,7 @@ const server=http.createServer((req,res)=>{
       tick(p);
       const out=route(req.method,url,body,p,pid,req.headers);
       if(p.ledger.length>500)p.ledger.splice(0,p.ledger.length-500);
-      if(req.method==='POST')save();
+      if(req.method==='POST'&&!url.endsWith('/sync'))save();
       send(res,200,out);
     }catch(e){
       if(!e.code||typeof e.code!=='number')console.error(e);
