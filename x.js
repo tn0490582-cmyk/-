@@ -40,13 +40,19 @@ c.font='bold 13px sans-serif';c.fillText(`撃破 ${kills}　残り ${res+es.leng
 if(banner>0){banner--;c.font='bold 30px sans-serif';c.lineWidth=5;c.strokeStyle='#000';c.strokeText(btext,w/2,h/2);c.fillStyle='#ffe36b';c.fillText(btext,w/2,h/2)}
 },60);
 /* ガチャ演出 */
-const oroll=roll;let got=[];roll=m=>{const id=oroll(m);got.push(cube(id));if(got.length===1)setTimeout(show);return id};
-function show(){const best=Math.max(...got.map(q=>q.star)),list=got;got=[];
-const o=box('','<div style="font-size:90px">🎁</div><b></b>'),i=o.firstChild,t=o.lastChild;
+const fxOn=()=>localStorage.getItem('cube-fx')!=='0';
+const oroll=roll;let got=[];roll=m=>{const id=oroll(m);if(fxOn()){got.push(cube(id));if(got.length===1)setTimeout(show)}return id};
+function show(){const list=got,best=Math.max(...list.map(q=>q.star));got=[];
+Q('#home').querySelectorAll('.got').forEach(e=>e.parentElement.remove());
+const o=box('background:#14182b','<div style="font-size:110px">🎁</div><b></b>'),i=o.firstChild,t=o.lastChild;
 i.animate([{transform:'rotate(-15deg)'},{transform:'rotate(15deg)'}],{duration:120,iterations:14,direction:'alternate'});tune([262,330,392],'triangle');
-if(best===5)setTimeout(()=>{o.style.background='#000';t.textContent='⚡ ★5 確定！ ⚡';t.style.fontSize='34px';o.animate([{background:'#f36'},{background:'#fc0'},{background:'#3cf'},{background:'#000'}],{duration:500,iterations:3})},800);
-else if(best===4)setTimeout(()=>{o.style.background='#8a6500';t.textContent='✨ レア確定 ✨'},900);
-setTimeout(()=>{o.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:340px">'+list.map(q=>`<div style="width:62px">${art(q.n,58)}<small>★${q.star}</small></div>`).join('')+'</div><b>タップで閉じる</b>';o.onclick=()=>o.remove();tune([523,659,784,1047],'triangle')},best===5?2600:1900)}
+if(best===5)setTimeout(()=>{t.textContent='⚡ ★5 確定！ ⚡';t.style.fontSize='34px';o.animate([{background:'#f36'},{background:'#fc0'},{background:'#3cf'},{background:'#000'}],{duration:500,iterations:3})},800);
+else if(best===4)setTimeout(()=>{o.style.background='#8a6500';t.textContent='✨ レア確定 ✨';t.style.fontSize='30px'},900);
+let k=0;const next=()=>{if(k>=list.length)return o.remove();const q=list[k++],w=Math.min(innerWidth*.92,innerHeight*.6,480)|0;
+o.style.background=q.star===5?'#5a3b00':q.star===4?'#2e1a55':'#14182b';
+o.innerHTML=`<div>${art(q.n,w)}</div><b style="font-size:28px">★${q.star} ${q.name}</b><small>${stype(q)}</small><small>${k}/${list.length}　タップで${k<list.length?'次へ':'閉じる'}</small>`;
+o.firstChild.animate([{transform:'scale(.1) rotate(-30deg)'},{transform:'scale(1.15)'},{transform:'scale(1)'}],450);tune([523,659,784,1047],'triangle')};
+setTimeout(()=>{o.onclick=next;next()},best===5?2600:1900)}
 /* アカウント */
 const KEYS=['ame-save','kyububato-auth','kyububato-name'],A=()=>JSON.parse(localStorage.getItem('cube-acc')||'{}'),put=a=>localStorage.setItem('cube-acc',JSON.stringify(a));
 const hash=s=>{let h=5381;for(const ch of s)h=h*33+ch.codePointAt(0)>>>0;return h};
@@ -56,9 +62,17 @@ function menu(){const o=box('',title+'<input id="an" placeholder="名前" maxlen
 const go=reg=>{const n=Q('#an').value.trim(),p=Q('#ap').value,a=A(),m=t=>Q('#am').textContent=t;if(!n||p.length<4)return m('名前と4文字以上のパスワードを入れてね');
 if(reg&&Object.hasOwn(a,n))return m('その名前は使われています');if(!reg&&!(Object.hasOwn(a,n)&&a[n].h===hash(n+p)))return m('名前かパスワードが違います');
 const cur=localStorage.getItem('cube-cur');if(reg)a[n]={h:hash(n+p),d:{}};
-if(cur===n||(!cur&&reg)){put(a);localStorage.setItem('cube-cur',n);o.remove();return tap()}
+if(cur===n||(!cur&&reg)){put(a);localStorage.setItem('cube-cur',n);localStorage.removeItem('cube-out');o.remove();return tap()}
 if(cur&&a[cur])a[cur].d=Object.fromEntries(KEYS.map(k=>[k,localStorage.getItem(k)]));
 for(const k of KEYS){const v=a[n].d[k];v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}
-put(a);localStorage.setItem('cube-cur',n);sessionStorage.setItem('tap','1');location.reload()};
+put(a);localStorage.setItem('cube-cur',n);localStorage.removeItem('cube-out');sessionStorage.setItem('tap','1');location.reload()};
 Q('#ar').onclick=()=>go(true);Q('#al').onclick=()=>go(false)}
-sessionStorage.getItem('tap')?(sessionStorage.removeItem('tap'),tap()):menu();
+const cur=localStorage.getItem('cube-cur');
+if(cur&&A()[cur]&&!localStorage.getItem('cube-out')){sessionStorage.removeItem('tap');tap()}else menu();
+/* ログアウトと演出の切り替え（ホーム画面だけに表示） */
+const bar=document.createElement('div');bar.style.cssText='position:fixed;top:6px;right:6px;z-index:50;display:flex;gap:6px';
+bar.innerHTML='<button class="again" style="margin:0;padding:6px 10px;font-size:12px"></button><button class="again" style="margin:0;padding:6px 10px;font-size:12px">ログアウト</button>';document.body.append(bar);
+const[fb,out]=bar.children,label=()=>fb.textContent='ガチャ演出：'+(fxOn()?'オン':'オフ');label();
+fb.onclick=()=>{localStorage.setItem('cube-fx',fxOn()?'0':'1');label()};
+out.onclick=()=>{save();localStorage.setItem('cube-out','1');location.reload()};
+setInterval(()=>bar.style.display=Q('#home').hidden?'none':'flex',200);
