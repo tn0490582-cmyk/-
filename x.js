@@ -3,19 +3,42 @@ const Q=s=>document.querySelector(s),box=(css,h)=>{const e=document.createElemen
 window.boardSkill=(k,me)=>{const set=f=>g.flat().forEach(t=>{if(f(t)){t.c=me;paint(t.el,me)}}),x=Math.random()*W|0,y=Math.random()*H|0;
 const m={nuke:()=>g.flat().sort(()=>Math.random()-.5).slice(0,4).forEach(t=>{t.b=true;t.el.classList.add('bomb')}),pierce:()=>set(t=>t.x===x),execute:()=>set(t=>t.y>=H-2),drain:()=>set(t=>t.y===y),poison:()=>set(()=>Math.random()<.25),vuln:()=>set(t=>Math.abs(t.x-x)===Math.abs(t.y-y))};
 if(!m[k])return false;m[k]();window.moved=true;return true};
-/* タワーディフェンス */
-const cv=document.createElement('canvas');cv.width=360;cv.height=130;cv.style.cssText='width:100%;border-radius:12px';Q('#foe').before(cv);Q('#foe').style.display='none';
-const c=cv.getContext('2d');let es=[],last=-1,boss;
-setInterval(()=>{if(!Q('#home').hidden||!(ehp>0)){es=[];last=-1;boss=null;return}
-if(last!==run){last=run;es=[];boss=null}
-const f=FOES[stage],max=f?f.hp:ehp,left=Math.min(1,ehp/max);
-if(left<=.3&&!boss){boss={x:360,y:65,s:56,v:.35,i:'🐲'};es.push(boss);say('⚠️ ボス出現！')}
-const want=Math.ceil(left*10);let n=es.filter(e=>e!==boss).length;
-while(n>want){const i=es.findIndex(e=>e!==boss);c.fillText('💥',es[i].x,es[i].y);es.splice(i,1);n--}
-if(n<want&&Math.random()<.24)es.push({x:370,y:25+Math.random()*85,s:24,v:.6+Math.random()*.8,i:['👾','👻','🦇','🐍'][Math.random()*4|0]});
-c.fillStyle='#2d4a35';c.fillRect(0,0,360,130);c.textAlign='center';c.textBaseline='middle';c.font='34px serif';c.fillText('🏰',22,65);
-for(const e of es){e.x-=e.v*2;c.font=e.s+'px serif';c.fillText(e.i,e.x,e.y+Math.sin(e.x/8)*3);
-if(e.x<40){e.x=370;if(!raid&&hp>1){hp=Math.max(1,hp-Math.ceil(maxHp()*(e===boss?.08:.01)));ui()}}}},80);
+/* タワーディフェンス：盤面の周りを敵が回る。城(左下)に近い敵から倒れる */
+Q('#foe').style.display='none';
+const P=34,wrap=document.createElement('div');wrap.style.cssText=`position:relative;padding:${P}px;margin:4px 0;border-radius:20px;background:#4f8a3c`;
+board.before(wrap);wrap.append(board);board.style.width='100%';
+const cv=document.createElement('canvas');cv.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:4';wrap.append(cv);
+const c=cv.getContext('2d');
+let es=[],fxl=[],shot=[],last=-1,max,prev,res,unit,boss,bossHp,kills,banner=0,btext='',tick=0;
+/* 道は下→右→上→左の順に一周。t=1で城に到着 */
+function pos(t,w,h){const m=P/2,a=w-P,b=h-P;let d=t*2*(a+b);if(d<a)return[m+d,h-m];d-=a;if(d<b)return[w-m,h-m-d];d-=b;if(d<a)return[w-m-d,m];return[m,m+d-a]}
+setInterval(()=>{if(!Q('#home').hidden||!(ehp>0)){last=-1;return}
+const w=wrap.clientWidth,h=wrap.clientHeight;if(!w)return;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+if(last!==run){last=run;es=[];fxl=[];shot=[];max=prev=ehp;bossHp=max*.2;res=120;unit=(max-bossHp)/res;boss=null;kills=0}
+tick++;
+/* 出現：固まって大量に出る */
+for(let i=0;i<2&&res>0&&es.length<60;i++)if(Math.random()<.5){res--;es.push({t:Math.random()*.03,v:.0018+Math.random()*.0009,hp:unit,i:['👾','👻','🦇','🐍','🕷'][Math.random()*5|0],o:Math.random()*14-7})}
+if(!boss&&res<=0&&!es.length){boss={t:0,v:.0012,hp:Math.min(ehp,bossHp),i:'🐲',o:0,big:true};es.push(boss);btext='⚠️ ボス出現！';banner=30;say(btext)}
+/* パズルのダメージを城に近い敵から順に与える */
+let d=prev-ehp,n=0;prev=ehp;
+if(d<0&&boss)boss.hp-=d;
+if(d>0){const total=d;es.sort((a,b)=>b.t-a.t);
+while(d>.01&&es.length){const e=es[0],hit=Math.min(d,e.hp);e.hp-=hit;d-=hit;const[x,y]=pos(e.t,w,h);
+if(shot.length<12)shot.push({x,y,l:4});
+if(e.hp<=.01){es.shift();n++;if(fxl.length<40)fxl.push({x,y,s:'💥',l:8})}else break}
+while(d>=unit&&res>0){res--;d-=unit;n++}
+fxl.push({x:w/2+Math.random()*80-40,y:h-P,s:'-'+Math.round(total),l:14});
+kills+=n;if(n>=8){btext=n+'体 なぎ倒し！';banner=18;wrap.animate([{transform:'translate(-5px,3px)'},{transform:'translate(5px,-3px)'},{transform:'none'}],160)}}
+/* 描画と城への攻撃 */
+c.clearRect(0,0,w,h);c.textAlign='center';c.textBaseline='middle';
+for(const e of es){e.t+=e.v;if(e.t>=1){e.t=0;if(!raid&&hp>1){hp=Math.max(1,hp-Math.ceil(maxHp()*(e.big?.06:.004)));ui();fxl.push({x:P/2,y:h-P,s:'💢',l:8})}}
+const[x,y]=pos(e.t,w,h);c.font=(e.big?44:19)+'px serif';c.fillText(e.i,x+(e.big?0:e.o*.6),y+(e.big?0:e.o)+Math.sin(tick/2+e.o)*2)}
+c.font='34px serif';c.fillText('🏰',P/2+2,h-P/2-2);
+c.strokeStyle='#ffe36b';c.lineWidth=2;shot=shot.filter(s=>{c.beginPath();c.moveTo(P/2,h-P);c.lineTo(s.x,s.y);c.stroke();return--s.l>0});
+c.fillStyle='#fff';c.font='bold 18px sans-serif';fxl=fxl.filter(f=>{c.fillText(f.s,f.x,f.y-=1.5);return--f.l>0});
+c.font='bold 13px sans-serif';c.fillText(`撃破 ${kills}　残り ${res+es.length}`,w/2,P/2);
+if(banner>0){banner--;c.font='bold 30px sans-serif';c.lineWidth=5;c.strokeStyle='#000';c.strokeText(btext,w/2,h/2);c.fillStyle='#ffe36b';c.fillText(btext,w/2,h/2)}
+},60);
 /* ガチャ演出 */
 const oroll=roll;let got=[];roll=m=>{const id=oroll(m);got.push(cube(id));if(got.length===1)setTimeout(show);return id};
 function show(){const best=Math.max(...got.map(q=>q.star)),list=got;got=[];
