@@ -104,7 +104,7 @@ function route(method,url,body,p,pid,headers){
 }
 
 const TYPES={'index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json','sw.js':'text/javascript',
-  'icon-180.png':'image/png','icon-192.png':'image/png','icon-512.png':'image/png','icon-maskable-512.png':'image/png'};
+  'icon-180.png':'image/png','icon-192.png':'image/png','icon-512.png':'image/png','icon-maskable-512.png':'image/png','cubes.webp':'image/webp'};
 const hits=new Map();setInterval(()=>hits.clear(),60000).unref();
 const send=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj))};
 
