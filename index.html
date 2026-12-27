@@ -87,8 +87,8 @@ nav{flex-wrap:wrap}
 input{font:inherit;font-size:20px;width:100%;padding:10px;margin:6px 0;border-radius:12px;border:2px solid #c99a3c;background:var(--tray);color:var(--ink);text-align:center;-webkit-user-select:text;user-select:text}
 #party{font-size:12px;min-height:0}
 .code{font-size:44px;font-weight:bold;letter-spacing:.2em;color:#ffd24a}
-.art{display:inline-block;vertical-align:middle;background:url(cubes.webp) no-repeat;background-size:1000% 900%}
-.c span,.c.sel span{background-color:transparent;background-image:url(cubes.webp);background-size:1000% 900%;background-repeat:no-repeat;filter:drop-shadow(0 0 2px var(--e)) drop-shadow(0 3px 2px #000a)}
+.art{display:inline-block;vertical-align:middle;background:url(cubes.webp) no-repeat;background-size:1000% 1900%}
+.c span,.c.sel span{background-color:transparent;background-image:url(cubes.webp);background-size:1000% 1900%;background-repeat:no-repeat;filter:drop-shadow(0 0 2px var(--e)) drop-shadow(0 3px 2px #000a)}
 .c::before{content:"";position:absolute;inset:4%;border-radius:28%;background:var(--e);opacity:.2}
 .c{padding:2px}
 #cards .card{--g:0%;padding:2px;min-width:0;flex-basis:0;background:linear-gradient(to top,#c98a1c88 var(--g),var(--tray) var(--g))}
@@ -111,7 +111,7 @@ input{font:inherit;font-size:20px;width:100%;padding:10px;margin:6px 0;border-ra
 <div id="party"></div>
 <div id="foe"></div>
 <div class="bar"><i id="ehp"></i></div>
-<div id="msg">なぞって3つの塊を作ろう</div>
+<div id="msg">なぞって3つ以上の塊を作ろう</div>
 <div class="bar"><i id="time" style="background:#ffb52e"></i></div>
 <div id="board"></div>
 <div id="mult"></div>
@@ -129,16 +129,20 @@ const W=6,H=7,K=['#ffb52e','#ff7f9f','#7fd05a','#a98af0','#45c4ee'];
 const NAMES=[['🐜','アリ軍団'],['🐭','くいしんぼネズミ'],['🐸','ぺろぺろガエル'],['🦝','いたずらタヌキ'],['👹','あまから鬼'],['🦇','夜ふかしコウモリ'],['🕷️','ねばねばグモ'],['🐺','はらぺこオオカミ'],['🤖','飴砕きロボ'],['🐲','飴食いドラゴン'],['👻','虫歯ゴースト'],['🦂','毒サソリ'],['🦖','暴れ恐竜'],['🧙','苦味の魔女'],['👑','砂糖の魔王']];
 const mkfoe=k=>{const[i,n]=NAMES[k%15],boss=k%5===4;return{i,n:n+(k>=15?` +${k/15|0}`:''),hp:(1500+k*900)*(boss?1.6:1)|0,atk:25+k*4+(boss?15:0),weak:k%5,coin:150+k*80,trait:k%4}};
 const FOES=[],TRAIT=['','【再生】','【硬化】','【封印】'];
-const fill=()=>{while(FOES.length<=S.clear)FOES.push(mkfoe(FOES.length))};
+FOES.forEach(f=>f.hp*=8);
+const fill=()=>{while(FOES.length<=S.clear){const f=mkfoe(FOES.length);f.hp*=8;FOES.push(f)}};
 const WEAPONS=[["🥄","木のスプーン",0,1,{}],["🗡️","飴の剣",200,1.3,{}],["🔱","雷のフォーク",700,1.7,{}],["🪄","虹の杖",1800,2.3,{}],["🔪","パン切りナイフ",2500,2.5,{}],["🏏","ペロペロバット",3200,2.6,{"hp":20}],["🪓","板チョコの斧",4000,2.9,{}],["🏹","いちごの弓",5000,3.0,{"coin":15}],["🔨","ハンマー飴",6500,3.4,{"hp":30}],["⛏️","氷砂糖のつるはし",8000,3.6,{"coin":25}],["🪃","クッキーブーメラン",10000,3.9,{"gauge":3}],["🛡️","ウエハースの盾剣",12000,3.8,{"hp":100}],["🎣","釣りざおムチ",15000,4.3,{"coin":50}],["🔮","水晶玉",18000,4.6,{"gauge":5}],["⚔️","双子の剣",22000,5.2,{}],["🪚","ギザギザ飴のこ",27000,5.6,{"hp":50}],["🎻","戦慄のバイオリン",33000,6.0,{"gauge":6}],["☂️","星降る傘",40000,6.3,{"hp":150}],["🌙","三日月の鎌",50000,7.2,{}],["☄️","彗星の槍",65000,8.0,{"gauge":6}],["🐲","竜の大剣",85000,9.0,{"hp":100}],["👑","王様の杖",120000,10.5,{"coin":100}],["🌈","伝説の虹剣",200000,14,{"hp":200,"gauge":8}]];
 const wbonus=w=>[w[4].hp&&`HP+${w[4].hp}`,w[4].coin&&`コイン+${w[4].coin}%`,w[4].gauge&&`開始ゲージ+${w[4].gauge}`].filter(Boolean).join('・');
 // ---- キューブ（90種） ----
-const EL=['炎','水','森','光','闇'],ELC=['#ff6a3d','#3fb8ff','#6fce3f','#ffd23f','#a86be8'],MAXC=20;
+const EL=['炎','水','森','光','闇'],ELC=['#ff6a3d','#3fb8ff','#6fce3f','#ffd23f','#a86be8'],MAXC=50;
 const DATA=[['ダンボール',2,3,'charge','おとどけ便'],['マグマ',0,3,'nuke','マグマバースト'],['レインボー',3,5,'charge','七色の架け橋'],['リアルアイス',1,3,'delay','こおりづけ'],['石だたみ',2,3,'guard','石の守り'],['ゴールド',3,4,'coin','黄金ラッシュ'],['ダイヤモンド',3,5,'pierce','ダイヤカッター'],['草と土',2,3,'heal','大地のめぐみ'],['黒曜石',4,3,'guard','黒曜の鎧'],['ネオン',3,4,'power','オーバードライブ'],['スチームパンク',0,4,'time','蒸気の時計'],['ウォーター',1,3,'heal','いやしの雫'],['ギャラクシー',4,5,'nuke','流星群'],['スライム',2,3,'poison','ぬるぬる毒'],['砂岩',0,3,'guard','砂の壁'],['赤レンガ',0,3,'shield','レンガの盾'],['アメジスト',4,4,'drain','紫晶の吸収'],['ライトニング',3,4,'nuke','落雷'],['SFテック',1,4,'conv','物質変換'],['キャンディ',3,3,'heal','あまい休息'],['大理石',3,3,'shield','白亜の盾'],['放射性',2,4,'poison','汚染拡大'],['青空',1,3,'shuffle','風のいたずら'],['鉄板',4,3,'shield','鉄壁'],['ハニカム',2,3,'drain','みつ吸い'],['紅葉の木',2,3,'power','実りの力'],['シャドウ',4,4,'execute','闇への誘い'],['ガラスプリズム',3,4,'conv','分光'],['化石',4,3,'pierce','太古の牙'],['ラバランプ',0,3,'poison','とろける熱'],['スノードーム',1,5,'delay','永遠の冬'],['赤鼻トナカイ',0,5,'charge','聖夜の道しるべ'],['クリスマスニット',0,3,'heal','ぬくもり'],['金の星飾り',3,5,'power','一番星'],['暖炉',0,4,'heal','だんらんの火'],['氷河',1,4,'delay','大氷河'],['溶岩黒曜石',0,4,'nuke','噴火'],['緑青の銅',2,3,'shield','緑青の盾'],['白樺',2,3,'heal','白樺の息吹'],['アメジスト晶洞',4,5,'drain','晶洞の渇き'],['基板',2,4,'charge','高速充電'],['アクアリウム',1,4,'heal','癒しの水槽'],['真鍮メカ',3,4,'time','歯車ブースト'],['古代砂岩',0,3,'bomb','遺跡の罠'],['チョコファッジ',0,3,'heal','とろけるチョコ'],['星雲',4,5,'combo','星雲の連鎖'],['スレート',4,3,'guard','石瓦の守り'],['はちみつ',2,4,'drain','黄金のみつ'],['落ち葉',2,3,'shuffle','木枯らし'],['毒スライム',4,3,'poison','猛毒のしぶき'],['白大理石',3,3,'time','静寂の時'],['麻なわ',2,3,'delay','しばりなわ'],['シーグラス',1,3,'shield','波のかけら'],['くじゃく羽',2,5,'conv','千の瞳'],['虚空',4,5,'execute','虚無'],['コンクリート',4,3,'guard','鉄筋の構え'],['テラコッタ',0,3,'bomb','素焼き爆弾'],['ペパーミント',1,3,'shuffle','くるくるミント'],['古書',4,4,'combo','知識の連鎖'],['オパール',3,4,'charge','虹色の光'],['くるみ割り兵',0,5,'bomb','砲撃隊'],['聖夜ランタン',3,4,'time','灯りの導き'],['しろくま',1,5,'guard','もふもふガード'],['お菓子の城',0,5,'shield','甘い城壁'],['天使',3,5,'heal','天使の祝福'],['ローズクォーツ',3,4,'heal','愛の光'],['燃える炭',0,3,'power','火力全開'],['ヒエログリフ',3,4,'combo','古代の呪文'],['エメラルド原石',2,4,'coin','宝掘り'],['ワイン樽',2,3,'bomb','樽ばくだん'],['回路マトリクス',4,4,'conv','書き換え'],['液体金属',1,4,'pierce','流体の刃'],['わら屋根',2,3,'delay','わらの迷路'],['さんご礁',1,4,'drain','潮の恵み'],['からくり時計',3,5,'delay','時の支配'],['溶岩ランプ',0,4,'poison','灼熱のしずく'],['ホログラム',3,5,'combo','無限反射'],['きのこの森',2,5,'poison','胞子の嵐'],['青タイル',1,3,'conv','模様替え'],['毒の汚泥',4,4,'poison','汚泥の沼'],['凍土の氷',1,3,'delay','永久凍土'],['旅のトランク',0,3,'coin','掘り出し物'],['真珠貝',1,4,'coin','海の宝'],['暗黒星雲',4,5,'nuke','超新星'],['金継ぎ大理石',3,4,'shield','金継ぎ'],['くさりかたびら',4,3,'guard','鎖の鎧'],['秋かぼちゃ',0,4,'bomb','かぼちゃ爆弾'],['ドーナツ',1,3,'charge','糖分補給'],['恐竜の化石',4,4,'execute','暴君の一撃'],['虹ダイヤ',3,5,'nuke','プリズムレイ']];
 const CUBES=DATA.map((d,n)=>({id:'q'+n,n,name:d[0],col:d[1],star:d[2],sk:d[3],skn:d[4]}));
+const NEW='段ボール,マグマ,虹ガラス,氷河,石畳,金塊,紫水晶,草と土,黒曜石,サイバー,歯車真鍮,大波,銀河,緑スライム,砂岩,赤レンガ,サンゴ礁,雷雲,さび鉄,白大理石,毒ドラム,青空,ガムボール,竹林,ハチの巣,ヒョウ柄,ルビー,革トランク,穴あきチーズ,ピザ,カーボン,ステンドグラス,真珠母,キノコ,盆栽,化石,古書,緑青,クロム鏡,スイカ,翡翠,いちごケーキ,廃墟,竜のうろこ,孔雀,折り紙,ロープ網,ソーラー,白樺,軽石,オーロラ,つらら,テラゾー,青銅貨,サファイア,砂丘,石炭,レトロ波,航海真鍮,深海,太陽,毒沼,ひび土,モザイク,海藻の森,プラズマ,鉄柵,トラバーチン,核燃料,竜巻,わたあめ,棚田,鳥の巣,トラ柄,黄玉,絵の具,ドーナツ,のり巻き,道路,蜂の巣穴,ブラウン管,アワビ,どんぐり,テラリウム,ミイラ,スクラップ,トルコ石,万華鏡,瑠璃,誕生日ケーキ,ブロック,ワニ革,極彩羽根,タータン,航海ロープ,太陽電池'.split(',');
+const TYPE=[['盤面影響',['nuke','pierce','execute','drain','poison','vuln']],['攻撃',['meteor']],['バフ',['power','barrier','regen','maxup','guard']],['面白',['dice']],['特殊演出',['show']],['コイン',['coin']]];
+NEW.forEach((name,i)=>{const[t,k]=TYPE[i%6],n=90+i;CUBES.push({id:'q'+n,n,name,col:i%5,star:i%16===0?5:i%4===1?4:3,sk:k[(i/6|0)%k.length],skn:name+'の'+t})});
 const cube=id=>CUBES[+String(id).slice(1)];
 // 見た目: 10列×9行の画像 cubes.webp から切り出す
-const bgpos=n=>`${n%10*100/9}% ${(n/10|0)*100/8}%`;
+const bgpos=n=>`${n%10*100/9}% ${(n/10|0)*100/18}%`;
 const art=(n,w)=>`<i class="art" style="width:${w}px;height:${w}px;background-position:${bgpos(n)}"></i>`;
 const lv=id=>Math.min(10,S.cubes[id]||1);
 const atk=c=>({3:.1,4:.25,5:.5})[c.star]*(1+.1*(lv(c.id)-1));
@@ -176,8 +180,10 @@ const SKILL={
 const CHANGE={ダイヤモンド:'allweak',ネオン:'luck',ギャラクシー:'stun',アメジスト:'vuln',ライトニング:'reflect',放射性:'vuln',ラバランプ:'regen',
   金の星飾り:'maxup',アメジスト晶洞:'revive',遺跡:'reflect',古代砂岩:'reflect',星雲:'allweak',虚空:'stun',毒スライム:'unseal',くじゃく羽:'luck',天使:'revive',燃える炭:'vuln',
   草と土:'regen',白樺:'maxup',白大理石:'unseal',シーグラス:'barrier',真珠貝:'luck',金継ぎ大理石:'revive',溶岩ランプ:'regen',わら屋根:'barrier',恐竜の化石:'vuln'};
-CUBES.forEach(c=>c.sk=CHANGE[c.name]||c.sk);
+CUBES.slice(0,90).forEach(c=>c.sk=CHANGE[c.name]||c.sk);
 // 追加効果：90体すべてが違う「効果の組み合わせ」になるように割り当てる（追加効果は威力40%）
+Object.assign(SKILL,{nuke:['爆弾まき',16,()=>'爆弾キューブを4個作る'],pierce:['縦そめ',14,()=>'縦1列を自分の色にする'],execute:['足元そめ',18,()=>'下2段を自分の色にする'],drain:['横そめ',14,()=>'横1列を自分の色にする'],poison:['まだら染め',12,()=>'ランダムに自分の色へ変える'],vuln:['ななめ斬り',12,()=>'斜めのラインを自分の色にする'],
+meteor:['メテオ',16,p=>'隕石で大ダメージ'],dice:['びっくり箱',12,p=>'何が起きるかはお楽しみ'],show:['超演出',18,p=>'画面が光る大技']});
 const SUBS=['heal','charge','nuke','coin','barrier','bomb','guard','vuln','power','regen','poison','time','luck','combo','allweak','maxup','shield','delay','reflect','pierce','drain'];
 {const used=new Set(),key=(a,b)=>[a,b].sort().join('+'),count={};
   for(const c of CUBES){
@@ -380,7 +386,7 @@ function formation(){
     TEAMS().map(t=>`<div class="item${has(t)?' on':''}"><span>${has(t)?'✅':'▫️'} ${t.name}<small>${t.hint||t.need.map(i=>(S.cubes[i]?'':'❓')+cube(i).name).join('＋')}<br>${t.text}</small></span></div>`).join('');
 }
 function gacha(){
-  return `<h3>キューブガチャ</h3><p>全90種<br>★5 5%・★4 20%・★3 75%<br>10連は★4以上が1つ確定／★5確定まであと${Math.max(1,30-S.pity)}回<br>同じキューブはLvアップ（最大10）</p>`+
+  return `<h3>キューブガチャ</h3><p>全${CUBES.length}種<br>★5 5%・★4 20%・★3 75%<br>10連は★4以上が1つ確定／★5確定まであと${Math.max(1,30-S.pity)}回<br>同じキューブはLvアップ（最大10）</p>`+
   [[1,300],[10,3000]].map(([n,p])=>`<button class="item" data-act="pull" data-i="${n}" ${S.coin<p?'disabled':''}><span>🎲 ${n}回引く</span><b>🪙${p}</b></button>`).join('')+
   (S.tk?`<button class="item on" data-act="tpull" data-i="tk"><span>🎫 チケットで1回</span><b>残り${S.tk}</b></button>`:'')+(S.tk5?`<button class="item on" data-act="tpull" data-i="tk5"><span>🌟 ★5確定チケット</span><b>残り${S.tk5}</b></button>`:'')+'<h3>ラインナップ（タップでスキル表示）</h3>'+[5,4,3].map(st=>`<p>${'★'.repeat(st)}</p><div class="dex">${CUBES.filter(c=>c.star===st).map(c=>`<button data-act="info" data-i="${c.id}" aria-label="${c.name}" class="${S.cubes[c.id]?'':'no'}">${art(c.n,40)}</button>`).join('')}</div>`).join('');
 }
@@ -518,8 +524,8 @@ function release(){
 const pick=(x,y)=>{
   const near=[g[y+1]?.[x],g[y][x-1]].filter(Boolean).map(t=>t.c);
   let c=Math.random()*5|0;
-  if(wave>14)for(let i=0;i<5&&near.includes(c);i++)c=Math.random()*5|0;
-  else if(near.length&&Math.random()<.28)c=near[0];
+  if(wave>40)for(let i=0;i<5&&near.includes(c);i++)c=Math.random()*5|0;
+  else if(near.length&&Math.random()<.45)c=near[0];
   return c;
 };
 function anim(text,x,y,size,color){
@@ -599,7 +605,7 @@ async function resolve(free){
       if(big&&m.includes(big)){m.splice(m.indexOf(big),1);big.b=true;big.el.classList.add('bomb')}
       combo++;
       const q=squad()[m[0].c],weak=!!fxs.allweak||q.col===FOES[stage].weak;
-      const dmg=Math.round(m.length*10*(1+(combo-1)*.25)*pow()*(fxs.power?fxs.pm:1)*colorBonus(q.col)*(weak?1.6:1)*(free?1:boost)*(FOES[stage].trait===2&&combo<3?.5:1)*(fxs.vuln?fxs.vm:1));
+      const dmg=Math.round(m.length*10*(1+(combo-1)*.06)*pow()*(fxs.power?fxs.pm:1)*colorBonus(q.col)*(weak?1.6:1)*(free?1:boost)*(FOES[stage].trait===2&&combo<3?.5:1)*(fxs.vuln?fxs.vm:1));
       if(!free)squad().forEach((c,j)=>charge[c.id]=Math.min(need(c),(charge[c.id]||0)+(j===m[0].c?m.length:0)));
       m.forEach(t=>t.el.classList.add('pop'));
       fx(m,combo,dmg);
@@ -783,6 +789,10 @@ $('cards').onclick=e=>{
   const heal=n=>hp=Math.min(maxHp(),hp+Math.round(n));
   const others=()=>g.flat().filter(t=>t.c!==me).sort(()=>Math.random()-.5);
   const fire=k=>{
+  if(window.boardSkill&&boardSkill(k,me,p))return;
+  if(k==='meteor')strike(2);
+  if(k==='dice'){const r2=['meteor','heal','coin','bomb','nuke','execute'];return fire(r2[Math.random()*6|0])}
+  if(k==='show'){$('board').animate([{filter:'hue-rotate(0deg) brightness(2)'},{filter:'hue-rotate(360deg)'}],900);strike(1.5)}
   if(k==='nuke')strike(c.col===f.weak?1.6:1);
   if(k==='pierce')strike(1.3);
   if(k==='execute')hit(Math.round(ehp*Math.min(45,p*12)/100));
@@ -812,6 +822,7 @@ $('cards').onclick=e=>{
   fire(c.sk);p*=SUBP;fire(c.sub);p=pw(c);
   say(`${c.name}の「${c.skn}」！ ${stype(c)}`);
   if(ehp<=0){ui();return win()}
+  if(window.moved){window.moved=false;return resolve(true)}
   if(c.sk==='conv'||c.sk==='shuffle'){
     if(c.sk==='conv'){const from=[0,1,2,3,4].filter(j=>j!==me).sort(()=>Math.random()-.5).slice(0,p>=2?2:1);
       g.flat().forEach(t=>{if(from.includes(t.c)){t.c=me;paint(t.el,me)}})}
@@ -854,14 +865,15 @@ function setup(n){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     do{g[y][x]?.el.remove();g[y][x]=null;make(x,y,y,Math.random()*5|0)}while(matches().length);
   }
-  say('なぞって3つの塊を作ろう');ui();
+  say('なぞって3つ以上の塊を作ろう');ui();
 }
 $('back').onclick=()=>home();
 $('snd').onclick=()=>{muted=!muted;$('snd').textContent=muted?'音：オフ':'音：オン'};
 busy=true;
 $('home').hidden=false;
-$('home').innerHTML=`<h1>キュブバト</h1><div class="hero">🐲</div><p>砂糖の王国を奪った魔物たちを、飴の力で討て。</p><p>👆 1個つかんでなぞる（8秒）<br>🍬 同じ色3つの塊で攻撃<br>🎲 ガチャで引いた5体を編成して、消してスキル発動<br>🔗 コンボは最大20<br>🃏 倍率カードが出たら大チャンス</p><button class="again" data-tab="0">冒険を始める</button><br>${installButton()}`;
+$('home').innerHTML=`<h1>キュブバト</h1><div class="hero">🐲</div><p>砂糖の王国を奪った魔物たちを、飴の力で討て。</p><p>👆 1個つかんでなぞる（8秒）<br>🍬 同じ色3つ以上の塊で攻撃<br>🎲 ガチャで引いた5体を編成して、消してスキル発動<br>🔗 コンボは最大50<br>🃏 倍率カードが出たら大チャンス</p><button class="again" data-tab="0">冒険を始める</button><br>${installButton()}`;
 </script>
+<script src="x.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>
 </html>
