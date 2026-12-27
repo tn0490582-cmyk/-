@@ -10,12 +10,12 @@ setInterval(()=>{if(!Q('#home').hidden||!(ehp>0)){es=[];last=-1;boss=null;return
 if(last!==run){last=run;es=[];boss=null}
 const f=FOES[stage],max=f?f.hp:ehp,left=Math.min(1,ehp/max);
 if(left<=.3&&!boss){boss={x:360,y:65,s:56,v:.35,i:'🐲'};es.push(boss);say('⚠️ ボス出現！')}
-const want=Math.ceil(left*18);let n=es.filter(e=>e!==boss).length;
+const want=Math.ceil(left*10);let n=es.filter(e=>e!==boss).length;
 while(n>want){const i=es.findIndex(e=>e!==boss);c.fillText('💥',es[i].x,es[i].y);es.splice(i,1);n--}
-if(n<want&&Math.random()<.12)es.push({x:370,y:25+Math.random()*85,s:24,v:.6+Math.random()*.8,i:['👾','👻','🦇','🐍'][Math.random()*4|0]});
+if(n<want&&Math.random()<.24)es.push({x:370,y:25+Math.random()*85,s:24,v:.6+Math.random()*.8,i:['👾','👻','🦇','🐍'][Math.random()*4|0]});
 c.fillStyle='#2d4a35';c.fillRect(0,0,360,130);c.textAlign='center';c.textBaseline='middle';c.font='34px serif';c.fillText('🏰',22,65);
-for(const e of es){e.x-=e.v;c.font=e.s+'px serif';c.fillText(e.i,e.x,e.y+Math.sin(e.x/8)*3);
-if(e.x<40){e.x=370;if(!raid&&hp>1){hp=Math.max(1,hp-Math.ceil(maxHp()*(e===boss?.08:.01)));ui()}}}},40);
+for(const e of es){e.x-=e.v*2;c.font=e.s+'px serif';c.fillText(e.i,e.x,e.y+Math.sin(e.x/8)*3);
+if(e.x<40){e.x=370;if(!raid&&hp>1){hp=Math.max(1,hp-Math.ceil(maxHp()*(e===boss?.08:.01)));ui()}}}},80);
 /* ガチャ演出 */
 const oroll=roll;let got=[];roll=m=>{const id=oroll(m);got.push(cube(id));if(got.length===1)setTimeout(show);return id};
 function show(){const best=Math.max(...got.map(q=>q.star)),list=got;got=[];
