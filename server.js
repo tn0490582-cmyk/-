@@ -12,6 +12,8 @@ const GOODS={c1:1200,c2:3600,c3:9800,c4:29800,t1:480,t10:4400,t5:6000,pt1:600,pt
 const price=st=>Math.ceil(st/100)*1000;          // 100スタミナ=1000円
 
 let db={players:{},events:{}};
+const ADMIN=process.env.ADMIN_CODE||'1013';
+let adminFails=0;setInterval(()=>adminFails=0,10*60*1000).unref();
 try{db=JSON.parse(fs.readFileSync(DB,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
 const save=()=>{fs.writeFileSync(DB+'.tmp',JSON.stringify(db));fs.renameSync(DB+'.tmp',DB)};
 const id=p=>p+'_'+crypto.randomBytes(9).toString('hex');
@@ -133,6 +135,21 @@ function route(method,url,body,p,pid,headers){
     if(p.stamina<ST_COST)throw new Err(409,'スタミナが足りません');
     p.stamina-=ST_COST;ledger(p,'play',0,-ST_COST,null);return view(p);
   }
+  if(url==='/api/rig'){const k=String(body.key||'').slice(0,80);return {cube:db.rigs&&Object.hasOwn(db.rigs,k)?db.rigs[k]:''}}
+  if(url.startsWith('/api/admin/')){
+    if(adminFails>=20)throw new Err(429,'失敗が多すぎます。10分待ってください');
+    if(body.code!==ADMIN){adminFails++;throw new Err(403,'パスコードが違います')}
+    if(url==='/api/admin/check')return {ok:true};
+    if(url==='/api/admin/stamina'){p.stamina=Math.min(ST_MAX,Math.max(0,p.stamina+(Math.floor(Number(body.amount))||0)));p.stmAt=Date.now();return view(p)}
+    if(url==='/api/admin/rig'){
+      const k=String(body.key||''),c=String(body.cube||'');
+      if(!/^.{1,10}\|\d{1,12}$/.test(k)||!/^(q\d{1,3})?$/.test(c))throw new Err(400,'指定が不正です');
+      db.rigs=db.rigs||{};
+      if(!c)delete db.rigs[k];
+      else{if(!Object.hasOwn(db.rigs,k)&&Object.keys(db.rigs).length>=500)throw new Err(503,'設定がいっぱいです');db.rigs[k]=c}
+      return {ok:true};
+    }
+  }
   const key=headers['idempotency-key'];
   if(url==='/api/deposits')return once(p,key,'dep:'+body.amount+body.method,()=>{
     const amount=body.amount;
@@ -180,7 +197,7 @@ function route(method,url,body,p,pid,headers){
 }
 
 const TYPES={'index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json','sw.js':'text/javascript',
-  'icon-180.png':'image/png','icon-192.png':'image/png','icon-512.png':'image/png','icon-maskable-512.png':'image/png','cubes.webp':'image/webp','x.js':'text/javascript','pvp.js':'text/javascript',
+  'icon-180.png':'image/png','icon-192.png':'image/png','icon-512.png':'image/png','icon-maskable-512.png':'image/png','cubes.webp':'image/webp','x.js':'text/javascript','pvp.js':'text/javascript','admin.js':'text/javascript',
   'bgm-menu.mp3':'audio/mpeg','bgm-battle.mp3':'audio/mpeg','bgm-gacha.mp3':'audio/mpeg'};
 const hits=new Map();setInterval(()=>hits.clear(),60000).unref();
 const send=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj))};

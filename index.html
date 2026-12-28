@@ -160,7 +160,7 @@ const SKILL={
   heal:['回復',12,p=>`HPを${r(p*30)}回復`],
   shield:['盾',14,p=>`攻撃を${p>=2?2:1}回防ぐ`],
   guard:['軽減',10,p=>`敵の攻撃${p>=2?4:3}回のダメージ半減`],
-  delay:['時止め',14,p=>`敵の攻撃を${1+(p>=1.6)+(p>=2.4)}手延期`],
+  delay:['時止め',14,p=>`敵を${3*(1+(p>=1.6)+(p>=2.4))}秒足止め`],
   power:['強化',12,p=>`3手の間、与ダメージ×${(1+p*.4).toFixed(1)}`],
   combo:['連鎖強化',14,p=>`次の1手のコンボ数を+${r(p*3)}してから開始`],
   time:['時間延長',9,p=>`3手の間、なぞる時間+${r(p*3)}秒`],
@@ -176,7 +176,7 @@ const SKILL={
   maxup:['最大HPアップ',13,p=>`この戦闘中、最大HP+${r(p*30)}して同じだけ回復`],
   luck:['幸運',10,p=>`${r(p*3)}手の間、高い倍率カードが出やすい`],
   unseal:['封印解除',8,p=>`封印を解き、${r(p*4)}手の間封印されない（封印中も使える）`],
-  stun:['気絶',17,p=>`敵の攻撃カウントを最初に戻して+${r(p)}手`],
+  stun:['気絶',17,p=>`敵を${5+r(p)*2}秒気絶させる`],
   allweak:['弱点化',12,p=>`${r(p*3)}手の間、どのキューブも弱点になる`],
   coin:['コイン',12,p=>`勝利時のコイン+${r(p*25)}%（重ねがけ3倍まで）`]};
 const CHANGE={ダイヤモンド:'allweak',ネオン:'luck',ギャラクシー:'stun',アメジスト:'vuln',ライトニング:'reflect',放射性:'vuln',ラバランプ:'regen',
@@ -205,7 +205,7 @@ const TEAMS=()=>[
   {name:'聖夜の仲間',need:ids(30,31,33),text:'与ダメージ×1.4・最大HP+30',dmg:1.4,hp:30},
   {name:'宇宙の果て',need:ids(12,45,54),text:'与ダメージ×1.6',dmg:1.6},
   {name:'宝石の輝き',need:ids(6,39,89),text:'与ダメージ×1.5',dmg:1.5},
-  {name:'氷の王国',need:ids(3,35,62),text:'敵の攻撃まで+1手',turn:1},
+  {name:'氷の王国',need:ids(3,35,62),text:'敵の移動が20%遅くなる',turn:1},
   {name:'甘いお茶会',need:ids(19,44,87),text:'最大HP+60',hp:60}];
 const has=t=>t.test?t.test():t.need.every(i=>S.squad.includes(i));
 const teams=()=>TEAMS().filter(has);
@@ -216,7 +216,7 @@ const turns=n=>(n<3?3:2)+Math.floor(buff('turn'))+teams().reduce((a,t)=>a+(t.tur
 const PETS=[["🐜","アリ",1,"atk"],["🐛","いもむし",1,"hp"],["🐌","かたつむり",1,"time"],["🐭","ハツカネズミ",1,"coin"],["🐤","ひよこ",1,"gauge"],["🐸","こがえる",1,"regen"],["🐶","こいぬ",2,"hp"],["🐱","こねこ",2,"coin"],["🐰","うさぎ",2,"gauge"],["🐢","こがめ",2,"hp"],["🐿️","りす",2,"coin"],["🦔","はりねずみ",2,"atk"],["🦊","きつね",3,"atk"],["🐧","ペンギン",3,"time"],["🐼","パンダ",3,"hp"],["🦉","ふくろう",3,"gauge"],["🐨","コアラ",3,"regen"],["🐷","ぶた",3,"coin"],["🦁","ライオン",4,"atk"],["🐘","ぞう",4,"hp"],["🦚","くじゃく",4,"coin"],["🐬","イルカ",4,"regen"],["🦅","わし",4,"gauge"],["🐺","おおかみ",4,"atk"],["🐉","ドラゴン",5,"atk"],["🦄","ユニコーン",5,"regen"],["🐳","大くじら",5,"hp"],["🦖","きょうりゅう",5,"atk"],["🐦‍🔥","フェニックス",5,"turn"],["🐲","竜神",5,"turn"]].map((d,n)=>({id:'p'+n,icon:d[0],name:d[1],star:d[2],t:d[3]}));
 const PTYPE={atk:['与ダメージ',v=>`+${Math.round(v*100)}%`,[.05,.1,.2,.35,.6]],hp:['最大HP',v=>`+${Math.round(v)}`,[10,20,40,80,150]],
   coin:['勝利コイン',v=>`+${Math.round(v)}%`,[5,10,20,35,60]],gauge:['開始ゲージ',v=>`+${Math.round(v)}`,[1,2,3,5,7]],
-  regen:['毎手回復',v=>`${Math.round(v)}`,[2,3,5,8,14]],time:['なぞる時間',v=>`+${v.toFixed(1)}秒`,[.5,1,1.5,2.5,3.5]],turn:['敵の攻撃まで',v=>`+${Math.floor(v)}手`,[0,0,0,0,1]]};
+  regen:['毎手回復',v=>`${Math.round(v)}`,[2,3,5,8,14]],time:['なぞる時間',v=>`+${v.toFixed(1)}秒`,[.5,1,1.5,2.5,3.5]],turn:['敵の足の遅さ',v=>`+${Math.floor(v)*20}%`,[0,0,0,0,1]]};
 const petLv=id=>Math.min(10,S.pets[id]||1);
 const petVal=p=>PTYPE[p.t][2][p.star-1]*(p.t==='turn'?1+(petLv(p.id)>=10):1+.1*(petLv(p.id)-1));
 const petText=p=>`${PTYPE[p.t][0]}${PTYPE[p.t][1](petVal(p))}`;
@@ -227,7 +227,7 @@ const bonus=t=>buff(t)+(WEAPONS[S.w][4][t]||0);
 const GOODS={c1:['コイン 3,000',1200],c2:['コイン 10,000',3600],c3:['コイン 30,000',9800],c4:['コイン 100,000',29800],t1:['キューブチケット 1枚',480],t10:['キューブチケット 11枚',4400],t5:['★5確定キューブチケット',6000],pt1:['ペットチケット 1枚',600],pt10:['ペットチケット 11枚',5500],i1:['回復薬 3個',300],i2:['爆弾ボール 3個',400],i3:['時の砂 3個',500],i4:['復活の羽 1個',800],i5:['冒険セット（全アイテム5個）',5000],s1:['豪華福袋',12000],s2:['王様パック',30000]};
 const GRANT={c1:{coin:3000},c2:{coin:10000},c3:{coin:30000},c4:{coin:100000},t1:{tk:1},t10:{tk:11},t5:{tk5:1},pt1:{ptk:1},pt10:{ptk:11},
   i1:{i1:3},i2:{i2:3},i3:{i3:3},i4:{i4:1},i5:{i1:5,i2:5,i3:5,i4:5},s1:{coin:20000,tk:11,ptk:5,i4:3},s2:{coin:80000,tk:22,ptk:11,tk5:3,i1:10,i4:5}};
-const ITEMS={i1:['🧪','回復薬','HPを50回復'],i2:['💣','爆弾ボール','爆弾を3個作る'],i3:['⏳','時の砂','敵の攻撃を2手延期'],i4:['🪶','復活の羽','倒れたら自動で復活']};
+const ITEMS={i1:['🧪','回復薬','HPを50回復'],i2:['💣','爆弾ボール','爆弾を3個作る'],i3:['⏳','時の砂','敵を8秒足止め'],i4:['🪶','復活の羽','倒れたら自動で復活']};
 function give(k){
   for(const[n,v]of Object.entries(GRANT[k]))if(ITEMS[n])S.inv[n]=(S.inv[n]||0)+v;else S[n]+=v;
   save();
@@ -339,7 +339,8 @@ function shop(a,i){
   });
 }
 let curTab=0;
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let spd=1;
+const wait=ms=>new Promise(r=>setTimeout(r,ms/spd));
 let g,stage,ehp,hp,count,busy,sel,run=0;
 let ac,muted=false;
 function tone(f,d=.12,type='sine',at=0,end=f){
@@ -409,6 +410,7 @@ function gacha(){
 }
 function roll(min){
   S.pity++;S.st.pull++;
+  if(window.forced){const f=window.forced;window.forced=null;if(cube(f).star===5)S.pity=0;return f}
   const x=Math.random();let star=S.pity>=30||x<.05?5:x<.25?4:3;
   if(star<min)star=min;if(star===5)S.pity=0;
   const pool=CUBES.filter(c=>c.star===star);return pool[Math.random()*pool.length|0].id;
@@ -494,8 +496,8 @@ function ui(){
   const f=FOES[stage];
   $('name').innerHTML=`${stage==='boss'?'':'Lv'+(stage+1)+' '}${f.n}${TRAIT[f.trait]} 弱点 <span style="color:${ELC[f.weak]}">${EL[f.weak]}</span>`;
   $('foe').textContent=f.i;
-  $('turn').textContent=`HP ${Math.max(0,ehp)}・攻撃まで${count}手`;
-  $('turn').style.color=count===1?'#ff6b7a':'';
+  $('turn').textContent=`敵HP ${Math.max(0,ehp)}${fxs.freeze>0?'・足止め中':''}`;
+  $('turn').style.color='';
   $('ehp').style.width=Math.max(0,ehp/f.hp*100)+'%';
   $('php').style.width=Math.max(0,hp/maxHp()*100)+'%';
   $('hp').textContent=`${WEAPONS[S.w][0]} HP ${Math.max(0,hp)}/${maxHp()}　${teams().map(t=>t.name).join('・')}`;
@@ -663,23 +665,32 @@ async function resolve(free){
     const heal=(fxs.regen?fxs.rv:0)+Math.round(buff('regen'));if(fxs.regen)fxs.regen--;
     if(heal&&hp>0)hp=Math.min(maxHp(),hp+heal);
   }
-  if(!free&&--count<=0){
-    count=turns(stage);
-    if(fxs.reflect){const back=Math.round(FOES[stage].atk*fxs.reflect*pow());fxs.reflect=0;hit(back);say(`反射！ ${back}ダメージ`);if(ehp<=0)return win()}
-    else if(shield){shield--;say('盾で攻撃を防いだ！')}
-    else{const rage=ehp<FOES[stage].hp/2,half=fxs.guard?.5:1,d=Math.round(FOES[stage].atk*(rage?1.5:1)*half);if(fxs.guard)fxs.guard--;const ab=Math.min(fxs.barrier||0,d);if(ab){fxs.barrier-=ab}hp-=d-ab;say(`${rage?'激怒':'敵'}の攻撃！ ${d}ダメージ`);enemyFx(d);
-      if(FOES[stage].trait===1)ehp=Math.min(FOES[stage].hp,ehp+(FOES[stage].hp*.1|0));}
-    if(hp<=0){
-      let rate=0;
-      if(fxs.revive){rate=fxs.revive;fxs.revive=0}
-      else if(S.inv.i4){S.inv.i4--;save();rate=.5}
-      if(rate){hp=Math.round(maxHp()*rate);say('🪽 復活した！')}
-    }
-    if(hp<=0&&raid){busy=true;ui();say('力つきた… 仲間を応援しよう');return poll()}
-    if(hp<=0){ui();tune([392,330,262,196],'sine');return result('負けてしまった…','編成や武器を強化して再挑戦しよう')}
-  }
+  if(!free&&--count<=0)count=turns(stage); // 手数は封印タイプの周期にだけ使う（敵は城に着くまで攻撃しない）
   if(!free){rollCard();sealed=!fxs.nos&&FOES[stage].trait===3&&count===turns(stage)}
   busy=false;ui();
+}
+// 敵が城に着いたときだけ呼ばれる（x.js のタワーディフェンスから）
+function castleHit(){
+  const f=FOES[stage];
+  if(fxs.reflect){const back=Math.round(f.atk*fxs.reflect*pow());fxs.reflect=0;hit(back);say(`反射！ ${back}ダメージ`);if(ehp<=0){run++;return win()}}
+  else if(shield){shield--;say('盾で攻撃を防いだ！')}
+  else{
+    const rage=ehp<f.hp/2,half=fxs.guard?.5:1,dm=Math.round(f.atk*(rage?1.5:1)*half);if(fxs.guard)fxs.guard--;
+    const ab=Math.min(fxs.barrier||0,dm);if(ab)fxs.barrier-=ab;hp-=dm-ab;say(`城に${rage?'激怒した':''}敵が到達！ ${dm}ダメージ`);enemyFx(dm);
+    if(f.trait===1)ehp=Math.min(f.hp,ehp+(f.hp*.1|0));
+  }
+  if(hp<=0){
+    let rate=0;
+    if(fxs.revive){rate=fxs.revive;fxs.revive=0}
+    else if(S.inv.i4){S.inv.i4--;save();rate=.5}
+    if(rate){hp=Math.round(maxHp()*rate);say('🪽 復活した！')}
+  }
+  if(hp<=0){
+    run++;if(d){d.t.el.classList.remove('sel');d.t.el.style.translate='';clearTimeout(d.timer);d=null}timebar(false);busy=true;ui();
+    if(raid){say('力つきた… 仲間を応援しよう');return poll()}
+    tune([392,330,262,196],'sine');return result('負けてしまった…','城を守りきれなかった。編成や武器を強化して再挑戦しよう')
+  }
+  ui();
 }
 function win(){
   if(stage==='boss'){busy=true;say('とどめ！');return poll()}
@@ -795,6 +806,7 @@ async function install(){
   alert(!location.protocol.startsWith('http')?'先にサーバーを公開して、そのURLをスマホのブラウザで開いてください。ファイルのままでは追加できません。':
     ios?'Safariで開き、共有ボタン（□に↑）→「ホーム画面に追加」を押してください。':'ブラウザのメニュー（︙）→「ホーム画面に追加」または「アプリをインストール」を押してください。');
 }
+const freeze=sec=>fxs.freeze=(fxs.freeze||0)+Math.round(sec*1000/60);
 const hit=n=>{ehp-=n;if(raid)raid.pending+=n};
 $('cards').onclick=e=>{
   const b=e.target.closest('button');if(!b||busy||d||ehp<=0)return;
@@ -827,11 +839,11 @@ $('cards').onclick=e=>{
   if(k==='maxup'){const add=Math.max(0,Math.round(p*30)-(fxs.mhp||0));fxs.mhp=(fxs.mhp||0)+add;heal(add)}
   if(k==='luck'){fxs.luck=Math.round(p*3);boost=Math.max(boost,card1(),card1())}
   if(k==='unseal'){sealed=false;fxs.nos=Math.round(p*4)}
-  if(k==='stun')count=turns(stage)+Math.round(p);
+  if(k==='stun')freeze(5+Math.round(p)*2);
   if(k==='allweak')fxs.allweak=Math.round(p*3);
   if(k==='shield')shield=Math.max(shield,p>=2?2:1);
   if(k==='guard')fxs.guard=p>=2?4:3;
-  if(k==='delay')count+=1+(p>=1.6)+(p>=2.4);
+  if(k==='delay')freeze(3*(1+(p>=1.6)+(p>=2.4)));
   if(k==='power'){fxs.power=3;fxs.pm=1+p*.4}
   if(k==='combo')fxs.combo=Math.round(p*3);
   if(k==='time'){fxs.time=3;fxs.sec=Math.round(p*3)}
@@ -857,7 +869,7 @@ $('items').onclick=e=>{
   const k=b.dataset.k;if(!S.inv[k])return;S.inv[k]--;save();
   if(k==='i1')hp=Math.min(maxHp(),hp+50);
   if(k==='i2')g.flat().sort(()=>Math.random()-.5).slice(0,3).forEach(t=>{t.b=true;t.el.classList.add('bomb')});
-  if(k==='i3')count+=2;
+  if(k==='i3')freeze(8);
   say(`${ITEMS[k][0]} ${ITEMS[k][1]}を使った！`);tune([523,784],'sine');ui();
 };
 function skillArt(n){
@@ -895,6 +907,7 @@ $('home').innerHTML=`<h1>キュブバト</h1><div class="hero">🐲</div><p>砂�
 </script>
 <script src="x.js"></script>
 <script src="pvp.js"></script>
+<script src="admin.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>
 </html>

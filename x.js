@@ -12,9 +12,10 @@ const c=cv.getContext('2d');
 let es=[],fxl=[],shot=[],last=-1,max,prev,res,unit,boss,bossHp,kills,banner=0,btext='',tick=0;
 /* 道は下→右→上→左の順に一周。t=1で城に到着 */
 function pos(t,w,h){const m=P/2,a=w-P,b=h-P;let d=t*2*(a+b);if(d<a)return[m+d,h-m];d-=a;if(d<b)return[w-m,h-m-d];d-=b;if(d<a)return[w-m-d,m];return[m,m+d-a]}
-setInterval(()=>{if(!Q('#home').hidden||!(ehp>0)){last=-1;return}
+let atkWait=0;
+function tdStep(){if(!Q('#home').hidden||!(ehp>0)||!(hp>0)){return}
 const w=wrap.clientWidth,h=wrap.clientHeight;if(!w)return;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
-if(last!==run){last=run;es=[];fxl=[];shot=[];max=prev=ehp;bossHp=max*.2;res=120;unit=(max-bossHp)/res;boss=null;kills=0}
+if(last!==run){last=run;es=[];fxl=[];shot=[];max=prev=ehp;bossHp=max*.2;res=120;unit=(max-bossHp)/res;boss=null;kills=0;atkWait=0}
 tick++;
 /* 出現：固まって大量に出る */
 for(let i=0;i<2&&res>0&&es.length<60;i++)if(Math.random()<.5){res--;es.push({t:Math.random()*.03,v:.0018+Math.random()*.0009,hp:unit,i:['👾','👻','🦇','🐍','🕷'][Math.random()*5|0],o:Math.random()*14-7})}
@@ -31,14 +32,19 @@ fxl.push({x:w/2+Math.random()*80-40,y:h-P,s:'-'+Math.round(total),l:14});
 kills+=n;if(n>=8){btext=n+'体 なぎ倒し！';banner=18;wrap.animate([{transform:'translate(-5px,3px)'},{transform:'translate(5px,-3px)'},{transform:'none'}],160)}}
 /* 描画と城への攻撃 */
 c.clearRect(0,0,w,h);c.textAlign='center';c.textBaseline='middle';
-for(const e of es){e.t+=e.v;if(e.t>=1){e.t=0;if(!raid&&hp>1){hp=Math.max(1,hp-Math.ceil(maxHp()*(e.big?.06:.004)));ui();fxl.push({x:P/2,y:h-P,s:'💢',l:8})}}
+/* 敵は城まで歩き、着いたらそこに残る。城にいる間だけ約12秒ごとに攻撃される */
+const slow=Math.max(.3,1-.2*(turns(stage)-(stage<3?3:2))),stop=fxs.freeze>0;if(stop)fxs.freeze--;
+let arrived=0;for(const e of es){if(!stop)e.t=Math.min(1,e.t+e.v*slow*(e.big?1:.6));if(e.t>=1)arrived++}
+if(!arrived)atkWait=Math.min(atkWait,15);else if(!stop&&--atkWait<=0){atkWait=200;fxl.push({x:P/2,y:h-P,s:'💢',l:10});castleHit()}
+for(const e of es){
 const[x,y]=pos(e.t,w,h);c.font=(e.big?44:19)+'px serif';c.fillText(e.i,x+(e.big?0:e.o*.6),y+(e.big?0:e.o)+Math.sin(tick/2+e.o)*2)}
 c.font='34px serif';c.fillText('🏰',P/2+2,h-P/2-2);
 c.strokeStyle='#ffe36b';c.lineWidth=2;shot=shot.filter(s=>{c.beginPath();c.moveTo(P/2,h-P);c.lineTo(s.x,s.y);c.stroke();return--s.l>0});
 c.fillStyle='#fff';c.font='bold 18px sans-serif';fxl=fxl.filter(f=>{c.fillText(f.s,f.x,f.y-=1.5);return--f.l>0});
 c.font='bold 13px sans-serif';c.fillText(`撃破 ${kills}　残り ${res+es.length}`,w/2,P/2);
 if(banner>0){banner--;c.font='bold 30px sans-serif';c.lineWidth=5;c.strokeStyle='#000';c.strokeText(btext,w/2,h/2);c.fillStyle='#ffe36b';c.fillText(btext,w/2,h/2)}
-},60);
+}
+setInterval(()=>{for(let i=0;i<spd;i++)tdStep()},60);
 /* ガチャ演出 */
 const fxOn=()=>localStorage.getItem('cube-fx')!=='0';
 const oroll=roll;let got=[];roll=m=>{const id=oroll(m);if(fxOn()){got.push(cube(id));if(got.length===1)setTimeout(show)}return id};
