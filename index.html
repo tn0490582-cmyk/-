@@ -200,7 +200,7 @@ const desc=c=>`${SKILL[c.sk][2](pw(c))}<br>＋追加：${SKILL[c.sub][2](pw(c)*S
 const stype=c=>`${SKILL[c.sk][0]}＋${SKILL[c.sub][0]}`;
 const squad=()=>S.squad.map(cube);
 // ---- コインで強化（クエストと協力ボス用。編成5体の平均が効く） ----
-const UPMAX=9999,upLv=id=>S.up[id]||0,upCost=n=>200+20*n;
+const UPMAX=Infinity,upLv=id=>S.up[id]||0,upCost=n=>200+20*n;
 const train=()=>S.squad.reduce((a,i)=>a+upLv(i),0)/5;
 const trainPow=()=>1+.7*train(),trainHp=()=>1+.2*train();
 // ---- チーム ----
@@ -387,9 +387,25 @@ function matches(){
 const pow=()=>WEAPONS[S.w][3]*(1+.15*(S.wlv[S.w]||0))*teamDmg()*(1+buff('atk'));
 const colorBonus=c=>1+squad().filter(q=>q.col===c).reduce((a,q)=>a+atk(q),0);   // c は属性
 const MIS=[['win',1,300,'敵を1回倒す'],['win',10,1500,'敵を10回倒す'],['combo',10,500,'10コンボを出す'],['combo',15,2000,'15コンボを出す'],['bomb',20,800,'爆弾を20回爆発させる'],['pull',30,3000,'ガチャを30回引く']];
+const BTN=(act,i,t)=>`<button class="again" style="margin:2px;padding:8px 10px;font-size:13px;touch-action:manipulation" data-act="${act}" data-i="${i}">${t}</button>`;
+const WEL=i=>i%5;
+const wInfo=()=>`${WEAPONS[S.w][0]} ${WEAPONS[S.w][1]} +${S.wlv[S.w]||0}（${EL[WEL(S.w)]}属性）<br>次 🪙${200*((S.wlv[S.w]||0)+1)}`;
+function wUp(n){
+  let k=0,lv=S.wlv[S.w]||0;
+  while(k<n&&S.coin>=200*(lv+1)){S.coin-=200*(lv+1);lv++;k++}
+  if(!k)return toast('コインが足りません');
+  S.wlv[S.w]=lv;save();tone(660,.06,'triangle');showCoins();$('winfo').innerHTML=wInfo();
+}
+function trainAll(){
+  let k=0;
+  for(;;){const id=S.squad.reduce((a,b)=>upLv(b)<upLv(a)?b:a),c=upCost(upLv(id));if(S.coin<c)break;S.coin-=c;S.up[id]=upLv(id)+1;k++}
+  if(!k)return toast('コインが足りません');
+  save();tone(880,.1,'triangle');showCoins();
+  S.squad.forEach(id=>{$('up-'+id).textContent=upLv(id);$('uc-'+id).textContent=upCost(upLv(id))});$('tsum').textContent=trainSum();toast(`合計+${k}強化しました`);
+}
 function extra(tab){
   const row=(icon,name,info,label,act,i,off)=>`<button class="item" data-act="${act}" data-i="${i}" ${off?'disabled':''}><span>${icon} ${name}<small>${info}</small></span><b>${label}</b></button>`;
-  if(tab===1){const lv=S.wlv[S.w]||0;return '<h3>武器を強化</h3>'+row(WEAPONS[S.w][0],`${WEAPONS[S.w][1]} +${lv}`,'攻撃力が15%アップ','🪙'+200*(lv+1),'up',0,S.coin<200*(lv+1))}
+  if(tab===1)return `<h3>武器を強化（上限なし）</h3><p id="winfo">${wInfo()}</p><p>1回で攻撃力+15%。同じ属性のキューブで消すとダメージ1.5倍</p><div>${[1,10,100,1000].map(n=>BTN('up',n,'+'+n)).join('')}${BTN('upall',0,'全コインで一括強化')}</div>`;
   if(tab===2)return formation();
   if(tab===3)return gacha();
   if(tab===5)return stTab();
@@ -410,8 +426,8 @@ function formation(){
 }
 const trainSum=()=>`与ダメージ ×${trainPow().toFixed(1)}・最大HP ×${trainHp().toFixed(1)}`;
 function trainHtml(){
-  return `<h3>キューブ強化（コイン）</h3><p id="tsum">${trainSum()}</p><p>編成中の5体の強化Lvの平均で強くなります（クエスト・協力ボス）。連打OK</p>`+
-    squad().map(c=>`<div class="item"><span>${art(c.n,32)} ${c.name}<small>強化Lv <b id="up-${c.id}" style="display:inline">${upLv(c.id)}</b>　次 🪙<b id="uc-${c.id}" style="display:inline">${upCost(upLv(c.id))}</b></small></span><span>${[1,10,100].map(n=>`<button class="again" style="margin:0 0 0 4px;padding:8px 10px;font-size:13px" data-act="train" data-i="${c.id}:${n}">+${n}</button>`).join('')}</span></div>`).join('');
+  return `<h3>キューブ強化（コイン）</h3><p id="tsum">${trainSum()}</p><p>編成中の5体の強化Lvの平均で強くなります（クエスト・協力ボス）。連打OK</p>${BTN('trainall',0,'全コインで一括強化')}`+
+    squad().map(c=>`<div class="item"><span>${art(c.n,32)} ${c.name}<small>強化Lv <b id="up-${c.id}" style="display:inline">${upLv(c.id)}</b>　次 🪙<b id="uc-${c.id}" style="display:inline">${upCost(upLv(c.id))}</b></small></span><span>${[1,10,100,1000].map(n=>`<button class="again" style="margin:0 0 0 4px;padding:8px 10px;font-size:13px" data-act="train" data-i="${c.id}:${n}">+${n}</button>`).join('')}</span></div>`).join('');
 }
 // 画面を作り直さずに数字だけ書き換える（連打の取りこぼし防止）
 function showCoins(){const e=$('coins');if(e)e.textContent=`🪙 ${S.coin}`}
@@ -508,8 +524,11 @@ function act(a,i){
     else{const k=S.squad.indexOf(i);if(k>=0)S.squad[k]=S.squad[slot];S.squad[slot]=i;slot=-1;save()}
     home(2);$('home').scrollTop=y;if(msg){$('home').scrollTop=0;notice(msg)}return;
   }
-  if(a==='tower'){const f=S.floor;FOES[15]={i:['👹','🐲','👻','🦖','👑'][f%5],n:`塔の番人 ${f}階`,hp:2000+f*1200,atk:25+f*5,weak:f%5,coin:200+f*100};return start(15)}
-  if(a==='up'){const lv=S.wlv[S.w]||0;S.coin-=200*(lv+1);S.wlv[S.w]=lv+1;tune([523,784],'sine')}
+  if(a==='tower'){endless=false;const f=S.floor;FOES[15]={i:['👹','🐲','👻','🦖','👑'][f%5],n:`塔の番人 ${f}階`,hp:2000+f*1200,atk:25+f*5,weak:f%5,coin:200+f*100};return start(15)}
+  if(a==='up')return wUp(+i);
+  if(a==='upall')return wUp(1e7);
+  if(a==='trainall')return trainAll();
+  if(a==='endless'){endless=!endless;return home(0)}
   if(a==='mis'){S.got.push(i);S.coin+=MIS[i][2];tune([523,659,784],'sine')}
   let msg='';
   if(a==='pull'){
@@ -547,13 +566,15 @@ function ui(){
   $('cards').innerHTML=squad().map(c=>{const n=need(c),v=Math.min(n,charge[c.id]||0),ok=v>=n&&(!sealed||c.sk==='unseal');return `<button class="card${ok?' ready':''}" data-c="${c.id}" aria-label="${c.skn} ${stype(c)}" style="border-color:${ELC[c.col]};--g:${v/n*100}%" ${ok&&!busy?'':'disabled'}>${art(c.n,44)}<small>${c.skn}<br>${sealed&&c.sk!=='unseal'?'封印':ok?'発動！':v+'/'+n}</small></button>`}).join('');
 }
 const say=s=>$('msg').textContent=s;
-let d=null,wave=0;
+let d=null,wave=0,endless=false,bak=null,fgauge=0,fever=0;
+const unbak=()=>{if(bak){FOES[bak[0]]=bak[1];bak=null}};
+function setFever(n){fever=n;board.style.boxShadow=n?'0 0 24px 8px #ff3df0':''}
 function point(e){
   const r=board.getBoundingClientRect(),cw=r.width/W,ch=r.height/H;
   const px=Math.max(1,Math.min(r.width-1,e.clientX-r.left)),py=Math.max(1,Math.min(r.height-1,e.clientY-r.top));
   return{px,py,cw,ch,fx:px/cw,fy:py/ch};
 }
-let dragSec=()=>8+(fxs.time?fxs.sec:0)+buff('time');
+let dragSec=()=>(fever?4:0)+8+(fxs.time?fxs.sec:0)+buff('time');
 const follow=p=>d.t.el.style.translate=`${p.px-(d.t.x+.5)*p.cw}px ${p.py-(d.t.y+.85)*p.ch}px`;
 function timebar(on){
   const i=$('time');i.style.transition='none';i.style.width='100%';
@@ -651,11 +672,12 @@ async function resolve(free){
   busy=true;
   const me=run;
   await wait(230);
+  const cap=bak?Infinity:MAXC;
   let combo=0,groups;wave=0;
   if(!free&&fxs.combo){combo=Math.min(MAXC-1,fxs.combo);fxs.combo=0}
-  while(me===run&&combo<MAXC&&ehp>0&&(groups=matches()).length){
+  while(me===run&&combo<cap&&ehp>0&&(groups=matches()).length){
     for(const m of groups){
-      if(combo>=MAXC||ehp<=0)break;
+      if(combo>=cap||ehp<=0)break;
       const big=m.length>=4&&m.find(t=>!t.b);
       for(let j=0;j<m.length;j++){
         const t=m[j];if(!t.b)continue;
@@ -665,17 +687,17 @@ async function resolve(free){
       if(big&&m.includes(big)){m.splice(m.indexOf(big),1);big.b=true;big.el.classList.add('bomb')}
       combo++;
       const q=squad()[m[0].c],weak=!!fxs.allweak||q.col===FOES[stage].weak;
-      const dmg=Math.round(m.length*10*(1+(combo-1)*.06)*pow()*(fxs.power?fxs.pm:1)*colorBonus(q.col)*trainPow()*(weak?1.6:1)*(free?1:boost)*(FOES[stage].trait===2&&combo<3?.5:1)*(fxs.vuln?fxs.vm:1));
+      const dmg=Math.round(m.length*10*(1+(combo-1)*.06)*pow()*(fxs.power?fxs.pm:1)*colorBonus(q.col)*trainPow()*(weak?1.6:1)*(free?1:boost)*(FOES[stage].trait===2&&combo<3?.5:1)*(fxs.vuln?fxs.vm:1)*(q.col===WEL(S.w)?1.5:1)*(fever?3:1));
       if(!free)squad().forEach((c,j)=>charge[c.id]=Math.min(need(c),(charge[c.id]||0)+(j===m[0].c?m.length:0)));
       m.forEach(t=>t.el.classList.add('pop'));
       fx(m,combo,dmg);
-      say(`${combo===MAXC?'MAX！ ':''}${weak?'弱点！ ':''}${combo}コンボ！ ${dmg}ダメージ`);
+      say(`${combo===cap?'MAX！ ':''}${fever?'🔥FEVER ':''}${weak?'弱点！ ':''}${combo}コンボ！ ${dmg}ダメージ`);
       ehp-=dmg;if(raid)raid.pending+=dmg;$('foe').classList.add('hit');ui();
       await wait(Math.max(135,240-combo*15));
       if(me!==run)return;
       $('foe').classList.remove('hit');
     }
-    S.st.combo=Math.max(S.st.combo,combo);
+    S.st.combo=Math.max(S.st.combo,Math.min(MAXC,combo));
     if(ehp<=0)break;
     wave++;
     groups.flat().forEach(t=>{t.el.remove();g[t.y][t.x]=null});
@@ -686,13 +708,17 @@ async function resolve(free){
         if(t){g[cy][cx]=null;g[to][cx]=t;place(t,cx,to);to--}
       }
       const n=to+1;
-      for(let cy=to;cy>=0;cy--)make(cx,cy,cy-n,pick(cx,cy));
+      for(let cy=to;cy>=0;cy--)make(cx,cy,cy-n,fever?Math.random()*4|0:pick(cx,cy));
     }
     tone(190,.09,'sine',.18,90);
     await wait(300);
   }
   if(me!==run)return;
-  if(!free)boost=1;
+  if(!free){
+    boost=1;
+    if(fever){setFever(fever-1);if(!fever)say('フィーバー終了')}
+    else if((fgauge+=combo)>=20){fgauge=0;setFever(5);tune([523,659,784,1047],'square');say('🔥 フィーバータイム！ 5手の間ダメージ3倍')}
+  }
   if(ehp<=0)return win();
   if(!free){
     if(fxs.poison){fxs.poison--;hit(fxs.dot);say(`☠️ 毒 ${fxs.dot}ダメージ`);if(ehp<=0)return win()}
@@ -748,11 +774,12 @@ let questTop=null; // 一覧のいちばん上に出すステージ（null＝最
 function questList(){
   fill();const last=FOES.length-1,top=Math.max(Math.min(9,last),Math.min(last,questTop??last));
   const q=(v,t,off)=>`<button class="again" data-act="qpage" data-i="${v}" ${off?'disabled':''}>${t}</button>`;
-  let h=`<p>全${QMAX}ステージ（解放中：Lv${last+1}まで）</p><div>${q(top+100,'+100',top>=last)} ${q(top+10,'+10',top>=last)} ${q(top-10,'−10',top<=9)} ${q(top-100,'−100',top<=9)} ${q('new','最新',top>=last)}</div><input id="qnum" type="number" inputmode="numeric" min="1" max="${QMAX}" placeholder="Lvを指定">${q('jump','このLvを表示')}`;
+  let h=`${BTN('endless',0,endless?'♾️ コンボ上限なし（敵9000倍）：ON':'♾️ コンボ上限なしバトル：OFF')}<p>全${QMAX}ステージ（解放中：Lv${last+1}まで）</p><div>${q(top+100,'+100',top>=last)} ${q(top+10,'+10',top>=last)} ${q(top-10,'−10',top<=9)} ${q(top-100,'−100',top<=9)} ${q('new','最新',top>=last)}</div><input id="qnum" type="number" inputmode="numeric" min="1" max="${QMAX}" placeholder="Lvを指定">${q('jump','このLvを表示')}`;
   for(let i=top;i>=0&&i>top-10;i--){const f=FOES[i];h+=`<button class="item" data-go="${i}"><span>${f.i} Lv${i+1} ${f.n}<small>HP ${f.hp}　攻撃 ${f.atk}</small></span><b>${i<S.clear?'★'.repeat(S.star?.[i]||1):'🪙'+f.coin}</b></button>`}
   return h;
 }
 function home(tab=0,again){
+  unbak();
   run++;busy=true;curTab=tab;
   if(raid&&(tab!==6||raid.fighting))leaveRaid();
   if(tab!==8)window.pvpCancel?.();
@@ -760,13 +787,13 @@ function home(tab=0,again){
   const item=(type,i,icon,name,info,owned,on,price)=>`<button class="item${on?' on':''}" data-buy="${type}" data-i="${i}" ${!owned&&S.coin<price?'disabled':''}><span>${icon} ${name}<small>${info}</small></span><b>${on?'装備中':owned?'装備':'🪙'+price}</b></button>`;
   let h=`<div class="row"><span><b id="coins">🪙 ${S.coin}</b> <button class="again" data-act="coinreset" data-i="0" style="margin:0;padding:3px 9px;font-size:11px">コインリセット</button></span><b id="stm">${stText()}</b></div><nav>${['クエスト','ショップ','編成','ガチャ','ミッション','課金(テスト)','みんな','ペット','対戦'].map((n,i)=>`<button class="again" data-tab="${i}" ${i===tab?'disabled':''}>${n}</button>`).join('')}</nav>`;
   if(tab===0)h+=questList();
-  if(tab===1)h+='<h3>武器</h3>'+WEAPONS.map((w,i)=>item('w',i,w[0],w[1],`攻撃力 ×${w[3]} ${wbonus(w)}`,S.ow.includes(i),S.w===i,w[2])).join('');
+  if(tab===1)h+='<h3>武器</h3>'+WEAPONS.map((w,i)=>item('w',i,w[0],w[1],`${EL[WEL(i)]}属性・攻撃力 ×${w[3]} ${wbonus(w)}`,S.ow.includes(i),S.w===i,w[2])).join('');
   $('home').innerHTML=h+extra(tab)+(tab===0?installButton():'');$('home').hidden=false;$('home').scrollTop=0;if(!tab)login();
 }
 $('home').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const{tab,go,buy,i,act:a}=b.dataset;
-  if(a)return act(a,a==='up'||a==='pull'||a==='mis'?+i:i);
+  if(a)return act(a,a==='pull'||a==='mis'?+i:i);
   if(tab)return home(+tab);
   if(go)return start(+go);
   const n=+i,own=S['o'+buy];
@@ -938,6 +965,8 @@ async function start(n){
 }
 function setup(n){
   run++;if(d){clearTimeout(d.timer);d=null}timebar(false);
+  unbak();fgauge=0;setFever(0);
+  if(endless&&typeof n==='number'&&n!==15){const f=FOES[n];bak=[n,f];FOES[n]={...f,hp:f.hp*9000,atk:f.atk*9000}}
   stage=n;fxs={};ehp=FOES[n].hp;hp=maxHp();count=turns(n);busy=false;charge={};sealed=false;shield=0;S.squad.forEach(i=>charge[i]=Math.min(need(cube(i)),Math.round(bonus('gauge'))));rollCard();
   $('home').hidden=true;
   board.innerHTML='';g=Array.from({length:H},()=>Array(W));
