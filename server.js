@@ -2,6 +2,7 @@
 // キュブバト テスト決済サーバー（ダミー）。実際のお金・口座・カード情報は一切扱わない。
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=process.env.PORT||3000;
+const pvp=require('./pvp-core.js');
 const DB=process.env.DB_FILE||path.join(__dirname,'data.json');
 const PUB=__dirname;
 const SECRET=process.env.WEBHOOK_SECRET||crypto.randomBytes(32).toString('hex');
@@ -127,6 +128,7 @@ function route(method,url,body,p,pid,headers){
     return ranking(pid);
   }
   if(url==='/api/rooms'||url.startsWith('/api/rooms/'))return roomRoute(url,body,p,pid);
+  if(url.startsWith('/api/pvp/')){try{return pvp(url,body,pid)}catch(e){if(Array.isArray(e))throw new Err(e[0],e[1]);throw e}}
   if(url==='/api/spend'){
     if(p.stamina<ST_COST)throw new Err(409,'スタミナが足りません');
     p.stamina-=ST_COST;ledger(p,'play',0,-ST_COST,null);return view(p);
@@ -178,7 +180,7 @@ function route(method,url,body,p,pid,headers){
 }
 
 const TYPES={'index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json','sw.js':'text/javascript',
-  'icon-180.png':'image/png','icon-192.png':'image/png','icon-512.png':'image/png','icon-maskable-512.png':'image/png','cubes.webp':'image/webp','x.js':'text/javascript',
+  'icon-180.png':'image/png','icon-192.png':'image/png','icon-512.png':'image/png','icon-maskable-512.png':'image/png','cubes.webp':'image/webp','x.js':'text/javascript','pvp.js':'text/javascript',
   'bgm-menu.mp3':'audio/mpeg','bgm-battle.mp3':'audio/mpeg','bgm-gacha.mp3':'audio/mpeg'};
 const hits=new Map();setInterval(()=>hits.clear(),60000).unref();
 const send=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj))};
@@ -191,7 +193,7 @@ const server=http.createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':TYPES[f]});return fs.createReadStream(path.join(PUB,f)).on('error',()=>res.destroy()).pipe(res);
   }
   const ip=String(req.headers['x-forwarded-for']||'').split(',').pop().trim()||req.socket.remoteAddress,n=(hits.get(ip)||0)+1;hits.set(ip,n);
-  if(n>1200)return send(res,429,{error:'アクセスが多すぎます'});
+  if(n>2400)return send(res,429,{error:'アクセスが多すぎます'});
   let raw='';
   req.on('data',c=>{raw+=c;if(raw.length>4096)req.destroy()});
   req.on('end',()=>{
@@ -210,7 +212,7 @@ const server=http.createServer((req,res)=>{
       tick(p);
       const out=route(req.method,url,body,p,pid,req.headers);
       if(p.ledger.length>500)p.ledger.splice(0,p.ledger.length-500);
-      if(req.method==='POST'&&!url.endsWith('/sync'))save();
+      if(req.method==='POST'&&!url.endsWith('/sync')&&!url.startsWith('/api/pvp/'))save();
       send(res,200,out);
     }catch(e){
       if(!e.code||typeof e.code!=='number')console.error(e);
