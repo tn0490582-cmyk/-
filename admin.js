@@ -29,15 +29,14 @@ async function myRig(){
   if(server){try{return (await api('rig',{key:k})).cube}catch(e){return ''}}
   return localRigs()[k]||'';
 }
-const oldAct=act;let pulling=false;
-act=async(a,i)=>{
+const oldAct=act;let queue=Promise.resolve(),rig='',rigAt=0;
+act=(a,i)=>{
   if(a!=='pull'&&a!=='tpull')return oldAct(a,i);
-  if(pulling)return;pulling=true;
-  try{
-    const c=await myRig();
+  queue=queue.then(async()=>{
+    if(Date.now()-rigAt>5000){rig=await myRig();rigAt=Date.now()}
     if($('home').hidden||curTab!==3)return;
-    window.forced=c&&cube(c)?c:null;oldAct(a,i);window.forced=null;
-  }finally{pulling=false}
+    window.forced=rig&&cube(rig)?rig:null;oldAct(a,i);window.forced=null;
+  }).catch(e=>console.error(e));
 };
 
 // ---- 管理者画面 ----
@@ -50,7 +49,7 @@ function open(){
   const y=panel.scrollTop;
   panel.innerHTML=`<div style="max-width:400px;margin:auto"><h3>🔧 管理者画面</h3>${b('close','','閉じる')} ${b('off','','管理者モードを終了')}<p id="ad-msg" style="min-height:20px;color:#ffd24a;position:sticky;top:0;background:#120b24;margin:6px 0"></p>
   <h3>バトル速度（今：${spd}倍）</h3>${[1,2,3,4,6,8].map(n=>b('spd',n,n+'倍',n===spd?'disabled':'')).join(' ')}
-  <h3>ステージ（解放中：Lv${S.clear+1}）</h3><input id="ad-stage" type="number" inputmode="numeric" min="1" max="999" placeholder="行きたいLv">${b('stage','','このLvまで解放')} ${b('plus',10,'+10解放')}<p>バトル中の「⏭ 次へ」でもスキップできます</p>
+  <h3>ステージ（解放中：Lv${S.clear+1}）</h3><input id="ad-stage" type="number" inputmode="numeric" min="1" max="5000" placeholder="行きたいLv">${b('stage','','このLvまで解放')} ${b('plus',10,'+10解放')}<p>バトル中の「⏭ 次へ」でもスキップできます</p>
   <h3>コイン（🪙${S.coin}）・スタミナ（${S.stm}）</h3><input id="ad-num" type="number" inputmode="numeric" placeholder="増やす数" value="10000">${b('coin','','コインを増やす')} ${b('stm','','スタミナを増やす')}
   <h3>確定ガチャ</h3><p>アカウント名とパスワードを入れて、出すキューブを選びます。<br>解除するまで、引くたびに必ず出ます（10連は1体）。</p>
   <input id="ad-name" maxlength="10" placeholder="アカウント名（空なら自分）"><input id="ad-pass" type="password" placeholder="そのアカウントのパスワード">
@@ -71,7 +70,7 @@ panel.onclick=async e=>{
     if(a==='stage'||a==='plus'){
       const n=a==='plus'?S.clear+10:Math.floor(+$('ad-stage').value)-1;
       if(!(n>=0))return note('Lvを数字で入れてください');
-      S.clear=Math.min(998,n);fill();save();msg=`Lv${S.clear+1}まで解放しました`;
+      S.clear=Math.min(QMAX-1,n);fill();questTop=null;save();msg=`Lv${S.clear+1}まで解放しました`;
     }
     if(a==='coin'||a==='stm'){
       const n=Math.floor(+$('ad-num').value);if(!(n>0))return note('増やす数を入れてください');
@@ -86,6 +85,7 @@ panel.onclick=async e=>{
       const c=a==='rig'?$('ad-cube').value:'';
       await ready;
       if(server)await api('admin/rig',{code,key:k,cube:c});else{const m=localRigs();c?m[k]=c:delete m[k];set('cube-rig',JSON.stringify(m))}
+      rigAt=0;
       return note(c?`${n||'自分'}のガチャは ${cubeName(cube(c))} が確定になりました`:`${n||'自分'}の確定を解除しました`);
     }
     if(a==='cube'){S.cubes[v]=(S.cubes[v]||0)+1;save();return note(`${cube(v).name} を入手（Lv${lv(v)}）`)}
@@ -103,7 +103,7 @@ const[sb,next]=bar.children;
 sb.onclick=()=>{const list=[1,2,3,4,6,8];spd=list[(list.indexOf(spd)+1)%list.length];set('cube-spd',spd)};
 next.onclick=()=>{
   if(stage==='boss'||raid||!$('home').hidden)return;
-  const n=Math.min(998,stage+1);S.clear=Math.max(S.clear,n);fill();save();setup(n);
+  const n=Math.min(QMAX-1,stage+1);S.clear=Math.max(S.clear,n);fill();save();setup(n);
 };
 setInterval(()=>{
   const show=on()&&!document.querySelector('main.pvp');

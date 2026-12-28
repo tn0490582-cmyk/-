@@ -47,7 +47,7 @@ if(banner>0){banner--;c.font='bold 30px sans-serif';c.lineWidth=5;c.strokeStyle=
 setInterval(()=>{for(let i=0;i<spd;i++)tdStep()},60);
 /* ガチャ演出 */
 const fxOn=()=>localStorage.getItem('cube-fx')!=='0';
-const oroll=roll;let got=[];roll=m=>{const id=oroll(m);if(fxOn()){got.push(cube(id));if(got.length===1)setTimeout(show)}return id};
+const oroll=roll;let got=[];roll=m=>{const id=oroll(m);if(fxOn()&&!window.noShow){got.push(cube(id));if(got.length===1)setTimeout(show)}return id};
 function show(){const list=got,best=Math.max(...list.map(q=>q.star));got=[];
 Q('#home').querySelectorAll('.got').forEach(e=>e.parentElement.remove());
 const o=box('background:#14182b','<div style="font-size:110px">🎁</div><b></b>');o.id='gfx';const i=o.firstChild,t=o.lastChild;
@@ -103,7 +103,7 @@ async function bgm(){
 const unlock=()=>{if(!bc){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;bc=new C();gain=bc.createGain();gain.gain.value=.35;gain.connect(bc.destination)}if(bc.state!=='running')bc.resume();bgm()};
 for(const t of['pointerup','touchend','click'])addEventListener(t,unlock,true);
 /* ガチャ演出オフ・ペットガチャは、次にどこかを押すまでガチャBGM */
-addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.act;pulled=['ppull','ptpull'].includes(a)||(!fxOn()&&['pull','tpull'].includes(a));setTimeout(bgm)},true);
+addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.act;pulled=['ppull','ptpull'].includes(a)||(!fxOn()&&['pull','tpull'].includes(a))||(a==='pull'&&b.dataset.i==='10');setTimeout(bgm)},true);
 const sb=document.createElement('button');sb.className='again';sb.style.cssText=fb.style.cssText;bar.prepend(sb);
 const slabel=()=>{sb.textContent=$('snd').textContent=muted?'音：オフ':'音：オン'};slabel();
 const toggle=()=>{muted=!muted;localStorage.setItem('cube-mute',muted?'1':'0');slabel();bgm()};
