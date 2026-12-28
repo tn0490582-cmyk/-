@@ -107,7 +107,7 @@ input{font:inherit;font-size:20px;width:100%;padding:10px;margin:6px 0;border-ra
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 </head>
-<body>
+<body><div id="fv" hidden></div>
 <main>
 <div class="row"><b id="name"></b><span id="turn"></span></div>
 <div id="party"></div>
@@ -132,7 +132,7 @@ const NAMES=[['🐜','アリ軍団'],['🐭','くいしんぼネズミ'],['🐸'
 const mkfoe=k=>{const[i,n]=NAMES[k%15],boss=k%5===4;return{i,n:n+(k>=15?` +${k/15|0}`:''),hp:(1500+k*900)*(boss?1.6:1)|0,atk:25+k*4+(boss?15:0),weak:k%5,coin:150+k*80,trait:k%4}};
 const FOES=[],TRAIT=['','【再生】','【硬化】','【封印】'];
 FOES.forEach(f=>f.hp*=8);
-const QMAX=5000;
+const QMAX=100000;
 const fill=()=>{while(FOES.length<=Math.min(S.clear,QMAX-1)){const f=mkfoe(FOES.length);f.hp*=8;FOES.push(f)}};
 const WEAPONS=[["🥄","木のスプーン",0,1,{}],["🗡️","飴の剣",200,1.3,{}],["🔱","雷のフォーク",700,1.7,{}],["🪄","虹の杖",1800,2.3,{}],["🔪","パン切りナイフ",2500,2.5,{}],["🏏","ペロペロバット",3200,2.6,{"hp":20}],["🪓","板チョコの斧",4000,2.9,{}],["🏹","いちごの弓",5000,3.0,{"coin":15}],["🔨","ハンマー飴",6500,3.4,{"hp":30}],["⛏️","氷砂糖のつるはし",8000,3.6,{"coin":25}],["🪃","クッキーブーメラン",10000,3.9,{"gauge":3}],["🛡️","ウエハースの盾剣",12000,3.8,{"hp":100}],["🎣","釣りざおムチ",15000,4.3,{"coin":50}],["🔮","水晶玉",18000,4.6,{"gauge":5}],["⚔️","双子の剣",22000,5.2,{}],["🪚","ギザギザ飴のこ",27000,5.6,{"hp":50}],["🎻","戦慄のバイオリン",33000,6.0,{"gauge":6}],["☂️","星降る傘",40000,6.3,{"hp":150}],["🌙","三日月の鎌",50000,7.2,{}],["☄️","彗星の槍",65000,8.0,{"gauge":6}],["🐲","竜の大剣",85000,9.0,{"hp":100}],["👑","王様の杖",120000,10.5,{"coin":100}],["🌈","伝説の虹剣",200000,14,{"hp":200,"gauge":8}]];
 const wbonus=w=>[w[4].hp&&`HP+${w[4].hp}`,w[4].coin&&`コイン+${w[4].coin}%`,w[4].gauge&&`開始ゲージ+${w[4].gauge}`].filter(Boolean).join('・');
@@ -147,7 +147,7 @@ const cube=id=>CUBES[+String(id).slice(1)];
 // 見た目: 10列×9行の画像 cubes.webp から切り出す
 const bgpos=n=>`${n%10*100/9}% ${(n/10|0)*100/18}%`;
 const art=(n,w)=>`<i class="art" style="width:${w}px;height:${w}px;background-position:${bgpos(n)}"></i>`;
-const lv=id=>Math.min(10,S.cubes[id]||1);
+const lv=id=>S.cubes[id]||1;
 const atk=c=>({3:.1,4:.25,5:.5})[c.star]*(1+.1*(lv(c.id)-1));
 const pw=c=>({3:1,4:1.6,5:2.4})[c.star]*(1+.1*(lv(c.id)-1));
 const r=Math.round;
@@ -222,7 +222,7 @@ const PETS=[["🐜","アリ",1,"atk"],["🐛","いもむし",1,"hp"],["🐌","�
 const PTYPE={atk:['与ダメージ',v=>`+${Math.round(v*100)}%`,[.05,.1,.2,.35,.6]],hp:['最大HP',v=>`+${Math.round(v)}`,[10,20,40,80,150]],
   coin:['勝利コイン',v=>`+${Math.round(v)}%`,[5,10,20,35,60]],gauge:['開始ゲージ',v=>`+${Math.round(v)}`,[1,2,3,5,7]],
   regen:['毎手回復',v=>`${Math.round(v)}`,[2,3,5,8,14]],time:['なぞる時間',v=>`+${v.toFixed(1)}秒`,[.5,1,1.5,2.5,3.5]],turn:['敵の足の遅さ',v=>`+${Math.floor(v)*20}%`,[0,0,0,0,1]]};
-const petLv=id=>Math.min(10,S.pets[id]||1);
+const petLv=id=>S.pets[id]||1;
 const petVal=p=>PTYPE[p.t][2][p.star-1]*(p.t==='turn'?1+(petLv(p.id)>=10):1+.1*(petLv(p.id)-1));
 const petText=p=>`${PTYPE[p.t][0]}${PTYPE[p.t][1](petVal(p))}`;
 const pet=()=>PETS.find(p=>p.id===S.pet);
@@ -389,12 +389,17 @@ const colorBonus=c=>1+squad().filter(q=>q.col===c).reduce((a,q)=>a+atk(q),0);   
 const MIS=[['win',1,300,'敵を1回倒す'],['win',10,1500,'敵を10回倒す'],['combo',10,500,'10コンボを出す'],['combo',15,2000,'15コンボを出す'],['bomb',20,800,'爆弾を20回爆発させる'],['pull',30,3000,'ガチャを30回引く']];
 const BTN=(act,i,t)=>`<button class="again" style="margin:2px;padding:8px 10px;font-size:13px;touch-action:manipulation" data-act="${act}" data-i="${i}">${t}</button>`;
 const WEL=i=>i%5;
-const wInfo=()=>`${WEAPONS[S.w][0]} ${WEAPONS[S.w][1]} +${S.wlv[S.w]||0}（${EL[WEL(S.w)]}属性）<br>次 🪙${200*((S.wlv[S.w]||0)+1)}`;
+const wl=i=>S.wlv[i]||0;
+const wName=i=>(wl(i)>=10000?'超神・':wl(i)>=1000?'神・':wl(i)>=100?'極・':wl(i)>=10?'真・':'')+WEAPONS[i][1]+(wl(i)?` +${wl(i)}`:'');
+const wStat=i=>`攻撃力 ×${(WEAPONS[i][3]*(1+.15*wl(i))).toFixed(1)}（強化 +${wl(i)*15}%）`;
+const wInfo=()=>`${WEAPONS[S.w][0]} ${wName(S.w)}（${EL[WEL(S.w)]}属性）<br>${wStat(S.w)}<br>次 🪙${200*(wl(S.w)+1)}`;
 function wUp(n){
   let k=0,lv=S.wlv[S.w]||0;
   while(k<n&&S.coin>=200*(lv+1)){S.coin-=200*(lv+1);lv++;k++}
   if(!k)return toast('コインが足りません');
   S.wlv[S.w]=lv;save();tone(660,.06,'triangle');showCoins();$('winfo').innerHTML=wInfo();
+  const el=$('home').querySelector(`[data-buy=w][data-i="${S.w}"]`);
+  if(el){el.querySelector('span').firstChild.textContent=`${WEAPONS[S.w][0]} ${wName(S.w)}`;el.querySelector('small').textContent=`${EL[WEL(S.w)]}属性・${wStat(S.w)} ${wbonus(WEAPONS[S.w])}`}
 }
 function trainAll(){
   let k=0;
@@ -424,7 +429,7 @@ function formation(){
     `<h3>持っているキューブ ${own.length}/${CUBES.length}</h3><div class="grid two">${own.map(c=>card(c,S.squad.includes(c.id))).join('')}</div><h3>チーム</h3>`+
     TEAMS().map(t=>`<div class="item${has(t)?' on':''}"><span>${has(t)?'✅':'▫️'} ${t.name}<small>${t.hint||t.need.map(i=>(S.cubes[i]?'':'❓')+cube(i).name).join('＋')}<br>${t.text}</small></span></div>`).join('');
 }
-const trainSum=()=>`与ダメージ ×${trainPow().toFixed(1)}・最大HP ×${trainHp().toFixed(1)}`;
+const trainSum=()=>`与ダメージ +${Math.round((trainPow()-1)*100)}%・最大HP +${Math.round((trainHp()-1)*100)}%`;
 function trainHtml(){
   return `<h3>キューブ強化（コイン）</h3><p id="tsum">${trainSum()}</p><p>編成中の5体の強化Lvの平均で強くなります（クエスト・協力ボス）。連打OK</p>${BTN('trainall',0,'全コインで一括強化')}`+
     squad().map(c=>`<div class="item"><span>${art(c.n,32)} ${c.name}<small>強化Lv <b id="up-${c.id}" style="display:inline">${upLv(c.id)}</b>　次 🪙<b id="uc-${c.id}" style="display:inline">${upCost(upLv(c.id))}</b></small></span><span>${[1,10,100,1000].map(n=>`<button class="again" style="margin:0 0 0 4px;padding:8px 10px;font-size:13px" data-act="train" data-i="${c.id}:${n}">+${n}</button>`).join('')}</span></div>`).join('');
@@ -455,7 +460,7 @@ function tenPets(){
 }
 const pullBox='<div id="pullres" style="height:220px;overflow:auto;border:1px solid #c99a3c;border-radius:14px;margin:6px 0"></div>';
 function gacha(){
-  return `<h3>キューブガチャ</h3><p>全${CUBES.length}種<br>★5 5%・★4 20%・★3 75%<br>10連は★4以上が1つ確定／★5確定まであと${Math.max(1,30-S.pity)}回<br>同じキューブはLvアップ（最大10）</p>`+pullBox+
+  return `<h3>キューブガチャ</h3><p>全${CUBES.length}種<br>★5 5%・★4 20%・★3 75%<br>10連は★4以上が1つ確定／★5確定まであと${Math.max(1,30-S.pity)}回<br>同じキューブはLvアップ（上限なし）</p>`+pullBox+
   [[1,300],[10,3000]].map(([n,p])=>`<button class="item" data-act="pull" data-i="${n}" ${S.coin<p?'disabled':''}><span>🎲 ${n}回引く</span><b>🪙${p}</b></button>`).join('')+
   (S.tk?`<button class="item on" data-act="tpull" data-i="tk"><span>🎫 チケットで1回</span><b>残り${S.tk}</b></button>`:'')+(S.tk5?`<button class="item on" data-act="tpull" data-i="tk5"><span>🌟 ★5確定チケット</span><b>残り${S.tk5}</b></button>`:'')+'<h3>ラインナップ（タップでスキル表示）</h3>'+[5,4,3].map(st=>`<p>${'★'.repeat(st)}</p><div class="dex">${CUBES.filter(c=>c.star===st).map(c=>`<button data-act="info" data-i="${c.id}" aria-label="${c.name}" class="${S.cubes[c.id]?'':'no'}">${art(c.n,40)}</button>`).join('')}</div>`).join('');
 }
@@ -568,7 +573,7 @@ function ui(){
 const say=s=>$('msg').textContent=s;
 let d=null,wave=0,endless=false,bak=null,fgauge=0,fever=0;
 const unbak=()=>{if(bak){FOES[bak[0]]=bak[1];bak=null}};
-function setFever(n){fever=n;board.style.boxShadow=n?'0 0 24px 8px #ff3df0':''}
+function setFever(n){fever=n;$('fv').hidden=!n;$('fv').textContent=`🌈 FEVER TIME 残り${n}手 🌈`}
 function point(e){
   const r=board.getBoundingClientRect(),cw=r.width/W,ch=r.height/H;
   const px=Math.max(1,Math.min(r.width-1,e.clientX-r.left)),py=Math.max(1,Math.min(r.height-1,e.clientY-r.top));
@@ -787,7 +792,7 @@ function home(tab=0,again){
   const item=(type,i,icon,name,info,owned,on,price)=>`<button class="item${on?' on':''}" data-buy="${type}" data-i="${i}" ${!owned&&S.coin<price?'disabled':''}><span>${icon} ${name}<small>${info}</small></span><b>${on?'装備中':owned?'装備':'🪙'+price}</b></button>`;
   let h=`<div class="row"><span><b id="coins">🪙 ${S.coin}</b> <button class="again" data-act="coinreset" data-i="0" style="margin:0;padding:3px 9px;font-size:11px">コインリセット</button></span><b id="stm">${stText()}</b></div><nav>${['クエスト','ショップ','編成','ガチャ','ミッション','課金(テスト)','みんな','ペット','対戦'].map((n,i)=>`<button class="again" data-tab="${i}" ${i===tab?'disabled':''}>${n}</button>`).join('')}</nav>`;
   if(tab===0)h+=questList();
-  if(tab===1)h+='<h3>武器</h3>'+WEAPONS.map((w,i)=>item('w',i,w[0],w[1],`${EL[WEL(i)]}属性・攻撃力 ×${w[3]} ${wbonus(w)}`,S.ow.includes(i),S.w===i,w[2])).join('');
+  if(tab===1)h+='<h3>武器</h3>'+WEAPONS.map((w,i)=>item('w',i,w[0],wName(i),`${EL[WEL(i)]}属性・${wStat(i)} ${wbonus(w)}`,S.ow.includes(i),S.w===i,w[2])).join('');
   $('home').innerHTML=h+extra(tab)+(tab===0?installButton():'');$('home').hidden=false;$('home').scrollTop=0;if(!tab)login();
 }
 $('home').onclick=e=>{
@@ -985,5 +990,8 @@ $('home').innerHTML=`<h1>キュブバト</h1><div class="hero">🐲</div><p>砂�
 <script src="pvp.js"></script>
 <script src="admin.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+<style>.c span,.c.sel span,.art,#foe,.hero,h1,h2{filter:none!important}#foe{animation:none!important}
+#fv{position:fixed;top:30%;left:0;right:0;z-index:99;pointer-events:none;text-align:center;font:900 26px sans-serif;background:linear-gradient(90deg,red,orange,yellow,lime,cyan,#59f,#f4f,red);background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rb 1s linear infinite}
+@keyframes rb{to{background-position:200%}}</style>
 </body>
 </html>

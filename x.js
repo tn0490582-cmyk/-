@@ -84,23 +84,19 @@ out.onclick=()=>{save();localStorage.setItem('cube-out','1');location.reload()};
 setInterval(()=>bar.style.display=Q('#home').hidden?'none':'flex',200);
 
 /* BGM：戦闘中／それ以外の画面／ガチャを引く時 で切り替える */
-const BGM={menu:'bgm-menu.mp3',battle:'bgm-battle.mp3',gacha:'bgm-gacha.mp3'},bufs={};
-let bc,gain,src,playing='',pulled=false;
+const BGM={menu:'bgm-menu.mp3',battle:'bgm-battle.mp3',gacha:'bgm-gacha.mp3'};
+const au=new Audio();au.loop=true;au.volume=.35;au.preload='none';
+let ready=false,playing='',pulled=false;
 muted=localStorage.getItem('cube-mute')==='1';
-const load=k=>bufs[k]||(bufs[k]=fetch(BGM[k]).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((ok,ng)=>bc.decodeAudioData(b,ok,ng))).catch(()=>{delete bufs[k];return null}));
-function stop(){if(src){src.stop();src=null}playing=''}
-async function bgm(){
-  if(!bc)return;
+function bgm(){
+  if(!ready)return;
   const k=muted||document.hidden?'':Q('#gfx')||pulled?'gacha':Q('#home').hidden?'battle':'menu';
   if(k===playing)return;
-  stop();if(!k)return;playing=k;
-  const b=await load(k);
-  if(playing!==k||src)return;
-  if(!b){setTimeout(()=>{if(playing===k&&!src)playing=''},3000);return}
-  src=bc.createBufferSource();src.buffer=b;src.loop=true;src.connect(gain);src.start();
+  playing=k;au.pause();if(!k)return;
+  au.src=BGM[k];au.play().catch(()=>{playing=''});
 }
 /* スマホは最初のタップ後でないと音が出せない */
-const unlock=()=>{if(!bc){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;bc=new C();gain=bc.createGain();gain.gain.value=.35;gain.connect(bc.destination)}if(bc.state!=='running')bc.resume();bgm()};
+const unlock=()=>{ready=true;bgm()};
 for(const t of['pointerup','touchend','click'])addEventListener(t,unlock,true);
 /* ガチャ演出オフ・ペットガチャは、次にどこかを押すまでガチャBGM */
 addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.act;pulled=['ppull','ptpull'].includes(a)||(!fxOn()&&['pull','tpull'].includes(a))||(a==='pull'&&b.dataset.i==='10');setTimeout(bgm)},true);
@@ -109,4 +105,4 @@ const slabel=()=>{sb.textContent=$('snd').textContent=muted?'音：オフ':'音�
 const toggle=()=>{muted=!muted;localStorage.setItem('cube-mute',muted?'1':'0');slabel();bgm()};
 sb.onclick=$('snd').onclick=toggle;
 document.addEventListener('visibilitychange',bgm);
-setInterval(bgm,200);
+setInterval(bgm,500);

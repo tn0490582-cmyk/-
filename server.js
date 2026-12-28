@@ -126,7 +126,7 @@ function route(method,url,body,p,pid,headers){
   if(method!=='POST')throw new Err(404,'not found');
   if(url==='/api/rank'){
     const num=(v,max)=>Math.min(max,Math.max(0,Math.floor(Number(v))||0));
-    p.rank={name:cleanName(body.name),clear:num(body.clear,9999),floor:num(body.floor,9999),combo:num(body.combo,20)};
+    p.rank={name:cleanName(body.name),clear:num(body.clear,100000),floor:num(body.floor,1e9),combo:num(body.combo,20)};
     return ranking(pid);
   }
   if(url==='/api/rooms'||url.startsWith('/api/rooms/'))return roomRoute(url,body,p,pid);
